@@ -292,7 +292,7 @@ class AdminStatsView(APIView):
         # Flowchart 一格拆成「入門圖 | 變體圖」兩個數字（initial=True / False）。
         # 母體是「已公開」（reviewer 核准且未下架）：公開頁、sitemap 實際看得到的才算。
         # 翻譯狀態不納入——沒翻完的圖仍然已經上線（以原語言顯示）。
-        _fc_translated = RulebookFlowchart.objects.published()
+        _fc_translated = RulebookFlowchart.objects.published().full()
         data['rulebook_flowchart_translated_count'] = _fc_translated.count()
         data['rulebook_flowchart_initial_count'] = _fc_translated.filter(initial=True).count()
         data['rulebook_flowchart_variant_count'] = _fc_translated.filter(initial=False).count()

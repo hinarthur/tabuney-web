@@ -5320,7 +5320,7 @@ class GameSyncLogAdmin(admin.ModelAdmin):
 # RulebookFlowchart Admin
 # ─────────────────────────────
 
-def _next_free_flowchart_ruleset(rulebook_id, base_ruleset, *, force_suffix=False):
+def _next_free_flowchart_ruleset(rulebook_id, base_ruleset, *, force_suffix=False, kind="full"):
     """在指定 rulebook 底下找出一個未被使用的 ruleset 名稱。
 
     force_suffix=False 時，若 base_ruleset 本身未被使用就直接回傳；
@@ -5329,14 +5329,14 @@ def _next_free_flowchart_ruleset(rulebook_id, base_ruleset, *, force_suffix=Fals
     if not force_suffix:
         candidate = base_ruleset[:100]
         if not RulebookFlowchart.objects.filter(
-            rulebook_id=rulebook_id, ruleset=candidate
+            rulebook_id=rulebook_id, ruleset=candidate, kind=kind
         ).exists():
             return candidate
 
     base = f"{base_ruleset}-copy"
     candidate, i = base, 2
     while RulebookFlowchart.objects.filter(
-        rulebook_id=rulebook_id, ruleset=candidate[:100]
+        rulebook_id=rulebook_id, ruleset=candidate[:100], kind=kind
     ).exists():
         candidate = f"{base}{i}"
         i += 1
@@ -5460,8 +5460,8 @@ class FlowchartReviewStatusFilter(admin.SimpleListFilter):
 @admin.register(RulebookFlowchart)
 class RulebookFlowchartAdmin(admin.ModelAdmin):
     list_display = (
-        "rulebook_title", "ruleset", "display_order", "initial", "show_print_button",
-        "node_count", "linkage_count", "review_status",
+        "rulebook_title", "kind", "ruleset", "quick_flow_link", "display_order", "initial",
+        "show_print_button", "node_count", "linkage_count", "review_status",
         # "error_check_summary", "self_check_summary",
         "updated_at",
     )
@@ -5477,8 +5477,19 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
     list_editable = ("display_order",)
     list_filter = (
         FlowchartReviewStatusFilter,
-        "ruleset", "initial",
+        "kind", "ruleset", "initial",
     )
+
+    @admin.display(description="Quick Flow")
+    def quick_flow_link(self, obj):
+        if obj.kind == "quick":
+            n = getattr(obj, "_full_count", 0)
+            return f"← {n} 張 Full Flow" if n else "-"
+        qf = obj.quick_flow
+        if qf is None:
+            return "-"
+        url = reverse("admin:game_rulebookflowchart_change", args=[qf.pk])
+        return format_html('<a href="{}">{} · {}</a>', url, qf.display_name, qf.ruleset)
 
     def get_queryset(self, request):
         from django.db.models import Func, IntegerField, Value
@@ -5498,7 +5509,10 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                 array_len("adjusted_json", key), array_len("react_flow_json", key), Value(0),
             )
 
-        return super().get_queryset(request).select_related("publication").annotate(
+        return super().get_queryset(request).select_related(
+            "publication", "rulebook__edition__game", "quick_flow__rulebook__edition__game",
+        ).annotate(
+            _full_count=models.Count("full_flows", distinct=True),
             _linked_count=models.Count("linked_editions", distinct=True),
             _size=effective_len("nodes") + effective_len("edges"),
         )
@@ -5524,8 +5538,54 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
             self._REVIEW_BADGE_COLORS.get(state, "#888"), STATE_LABELS[state],
         )
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "quick_flow":
+            kwargs["queryset"] = RulebookFlowchart.objects.filter(kind="quick").select_related(
+                "rulebook__edition__game",
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.action(description="⚡ 建立 Quick Flow（同一遊戲的 Full Flow 指向同一張）")
+    def create_quick_flow(self, request, queryset):
+        fulls = sorted(
+            (c for c in queryset.select_related("rulebook__edition") if c.kind == "full"),
+            key=lambda c: (c.display_order, c.ruleset),
+        )
+        if not fulls:
+            self.message_user(request, "請勾選 Full Flow。", level=messages.WARNING)
+            return None
+        game_ids = {c.rulebook.edition.game_id for c in fulls}
+        if len(game_ids) > 1:
+            self.message_user(request, "勾選的 Full Flow 必須屬於同一個遊戲。", level=messages.ERROR)
+            return None
+        first = fulls[0]
+        with transaction.atomic():
+            quick = RulebookFlowchart.objects.create(
+                kind="quick",
+                rulebook_id=first.rulebook_id,
+                ruleset=_next_free_flowchart_ruleset(
+                    first.rulebook_id, first.ruleset, force_suffix=False, kind="quick",
+                ),
+                initial=first.initial,
+                detail=first.detail,
+                react_flow_json={"nodes": [], "edges": []},
+                content_edited_by=request.user,
+                content_edited_at=timezone.now(),
+            )
+            ids = [c.pk for c in fulls]
+            # update() 不會動 updated_at，手動推進，delta sync 才會送出新的指向
+            RulebookFlowchart.objects.filter(pk__in=ids).update(
+                quick_flow=quick, updated_at=timezone.now(),
+            )
+        self.message_user(
+            request, f"已建立 Quick Flow，{len(ids)} 張 Full Flow 已指向它。請進編輯器繪製內容。",
+            level=messages.SUCCESS,
+        )
+        return redirect(reverse("admin:game_rulebookflowchart_change", args=[quick.pk]))
+
     actions = (
         "add_missing_text_items",
+        "create_quick_flow",
         "duplicate_selected", "copy_to_edition", "link_to_edition",
         "create_script_from_flowchart",
         "unpublish_selected",
@@ -5723,8 +5783,12 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
     def duplicate_selected(self, request, queryset):
         created = 0
         for src in queryset:
-            candidate = _next_free_flowchart_ruleset(src.rulebook_id, src.ruleset, force_suffix=True)
+            candidate = _next_free_flowchart_ruleset(
+                src.rulebook_id, src.ruleset, force_suffix=True, kind=src.kind,
+            )
             RulebookFlowchart.objects.create(
+                kind=src.kind,
+                quick_flow=src.quick_flow,
                 rulebook_id=src.rulebook_id,
                 edition_id=src.edition_id,
                 ruleset=candidate,
@@ -5766,9 +5830,10 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                             )
                             created_rulebooks += 1
                         ruleset = _next_free_flowchart_ruleset(
-                            rulebook.id, src.ruleset, force_suffix=False
+                            rulebook.id, src.ruleset, force_suffix=False, kind=src.kind,
                         )
                         RulebookFlowchart.objects.create(
+                            kind=src.kind,
                             rulebook=rulebook,
                             edition=target_edition,
                             ruleset=ruleset,
@@ -6185,8 +6250,10 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ("圖表資訊", {
-            "fields": ("rulebook", "ruleset", "display_order", "initial", "show_print_button"),
-            "description": "「Initial」＝入門圖：一般會員與未登入者看得到內容。"
+            "fields": ("kind", "quick_flow", "rulebook", "ruleset", "display_order", "initial", "show_print_button"),
+            "description": "「Kind」＝Full Flow 或 Quick Flow；Full Flow 可在「Quick flow」指向一張 Quick Flow"
+                           "（Quick Flow 本身不需要設定）。改 Kind 後請重新整理頁面，編輯器才會用新的類型存檔。"
+                           "「Initial」＝入門圖：一般會員與未登入者看得到內容。"
                            "取消勾選的圖只有 subscriber（含 admin）看得到，其他人"
                            "在流程圖分頁只會看到 ruleset 名稱與付費牆。"
                            "公開與否不在這裡設定：圖的內容要經 reviewer 在審核頁核准才會上線。",
@@ -6267,7 +6334,7 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                 from urllib.parse import quote
                 adjust_url = (
                     f"/api/game/rulebooks/{obj.rulebook_id}/flowchart/adjust/"
-                    f"?ruleset={quote(obj.ruleset or '', safe='')}"
+                    f"?ruleset={quote(obj.ruleset or '', safe='')}&kind={obj.kind}"
                 )
                 extra_context["adjust_url"] = adjust_url
                 extra_context["react_flow_json"] = (
@@ -6277,7 +6344,7 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                     mark_safe(json.dumps(obj.adjusted_json)) if obj.adjusted_json else "null"
                 )
                 extra_context["rulebook_title_json"] = mark_safe(
-                    json.dumps(obj.rulebook.title)
+                    json.dumps(obj.display_name)
                 )
                 try:
                     extra_context["game_name_json"] = mark_safe(
@@ -6292,12 +6359,13 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                 except Exception:
                     extra_context["thumbnail_url_json"] = "null"
         except Exception:
-            pass
+            # 吞掉例外會讓編輯器缺 adjust_url 等 context，存檔就壞掉，至少要留紀錄
+            logger.exception("RulebookFlowchartAdmin.change_view context 建構失敗 id=%s", object_id)
         return super().change_view(request, object_id, form_url, extra_context)
 
     @admin.display(description="Rulebook", ordering="rulebook__title")
     def rulebook_title(self, obj):
-        return obj.rulebook.title
+        return obj.display_name
 
     @staticmethod
     def _check_summary_cell(result, checked_at):

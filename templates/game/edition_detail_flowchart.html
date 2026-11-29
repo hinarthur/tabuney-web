@@ -282,6 +282,18 @@
 <style>
 .flowchart-tab-header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .flowchart-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+.flowchart-actions.fc-step-active .fc-toolbar-btn[data-fc-action="print"],
+.flowchart-actions.fc-step-active .fc-toolbar-btn[data-fc-action="fullscreen"] { display:none; }
+
+/* Full / Step / Quick 模式切換：segmented 按鈕組，放工具列最左 */
+.flowchart-modes { display:inline-flex; border:1px solid var(--color-bg-hover); border-radius:8px; overflow:hidden; }
+.fc-mode-btn { cursor:pointer; border:0; border-right:1px solid var(--color-bg-hover); background:var(--color-bg-alt); color:var(--color-text-minor); padding:6px 12px; font-size:0.85em; font-weight:600; line-height:1.2; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease; }
+.fc-mode-btn:last-child { border-right:0; }
+.fc-mode-btn:hover { color:var(--color-text-main); }
+.fc-mode-btn.active { background:var(--color-primary); color:#fff; }
+.fc-mode-btn.locked { opacity:0.7; }
+.fc-mode-btn.disabled { opacity:0.4; cursor:not-allowed; }
+@media (max-width: 480px) { .fc-mode-btn span { display:none; } }
 .flowchart-actions.with-divider { padding-left:10px; border-left:1px solid var(--color-bg-hover); }
 .flowchart-ruleset-list { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 
@@ -362,6 +374,7 @@ function _setupFcRulesetSwitch(listId) {
             // A4 列印按鈕依各流程圖的設定顯示／隱藏
             var printBtn = document.querySelector('.fc-toolbar-btn[data-fc-action="print"]');
             if (printBtn) printBtn.hidden = this.getAttribute('data-show-print') !== '1';
+            if (window.fcRender) window.fcRender();
         });
     });
 }
@@ -765,54 +778,26 @@ _setupFcRulesetSwitch('flowchart-ruleset-list');
         editionId: "{{ edition.id }}",
         csrfToken: "{% if request.user.is_authenticated %}{{ csrf_token }}{% endif %}"
     };
-    function tourPane(pane){
-        // 導覽跟 print/fullscreen 不同：需要反覆 pan/zoom 與逐節點切換模糊，
-        // 靜態複製的 DOM 沒有活的 React Flow 實例可用，所以這裡改成在新視窗
-        // 重新掛載同一份 bundle（main.tsx 看到 FLOWCHART_TOUR_CONFIG 就渲染
-        // FlowchartTour）。pane 的 id 就是 viewer config 的 mountId。
+    // Step Flow：在面板內掛載導覽（不再開新視窗）。回傳 unmount 函式，失敗回 null。
+    function mountTour(pane, stepPane){
         var cfg = null;
         var configs = window.FLOWCHART_VIEWER_CONFIGS || [];
         for (var i = 0; i < configs.length; i++){
             if (configs[i].mountId === pane.id){ cfg = configs[i]; break; }
         }
-        if (!cfg || !cfg.reactFlowData){ return; }
-        var w = window.open('', '_blank');
-        if (!w){ return; }
-        var theme = document.documentElement.getAttribute('data-theme') || 'default';
-        var titleHtml = escHtml(paneTitle(pane));
-        // </ 會提早關掉 script 標籤，節點文字裡出現任何 HTML 片段都會炸掉整份文件
-        var payload = JSON.stringify({
+        if (!cfg || !cfg.reactFlowData || !window.mountFlowchartTour){ return null; }
+        var fcId = pane.getAttribute('data-fc-id') || '';
+        // 建議按鈕靠 pane 上的 data-fc-id / data-ruleset-label 找對象
+        stepPane.setAttribute('data-fc-id', fcId);
+        stepPane.setAttribute('data-ruleset-label', pane.getAttribute('data-ruleset-label') || '');
+        return window.mountFlowchartTour(stepPane, {
             reactFlowData: cfg.reactFlowData,
             title: paneTitle(pane),
             labels: FC_TOUR_LABELS,
-            feedback: Object.assign({}, FC_TOUR_FEEDBACK, {
-                flowchartId: pane.getAttribute('data-fc-id') || ''
-            })
-        }).replace(/<\//g, '<\\/');
-        var doc = w.document;
-        doc.open();
-        doc.write(
-            '<!DOCTYPE html><html data-theme="' + theme + '"><head><meta charset="utf-8">' +
-            '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-            '<title>' + titleHtml + '</title>' +
-            '<base href="' + window.location.origin + '/">' +
-            (FC_FA_CSS ? '<link rel="stylesheet" href="' + FC_FA_CSS + '" crossorigin="anonymous" referrerpolicy="no-referrer">' : '') +
-            '<link rel="stylesheet" href="' + FC_THEME_CSS + '">' +
-            '<link rel="stylesheet" href="' + FC_BASE_CSS + '">' +
-            '<link rel="stylesheet" href="' + FC_CSS + '">' +
-            '<link rel="stylesheet" href="' + FC_DETAIL_CSS + '">' +
-            '<style>' +
-              'html,body{margin:0;padding:0;background:var(--color-bg,#fff);height:100%;overflow:hidden;}' +
-            '</style></head><body data-theme="' + theme + '">' +
-            '<div id="flowchart-tour-root"></div>' +
-            '<script type="application/json" id="fc-tour-data">' + payload + '<\/script>' +
-            '<script>window.FLOWCHART_TOUR_CONFIG = JSON.parse(' +
-              'document.getElementById("fc-tour-data").textContent);<\/script>' +
-            '<script type="module" src="' + FC_TOUR_JS + '"><\/script>' +
-            '</body></html>'
-        );
-        doc.close();
+            feedback: Object.assign({}, FC_TOUR_FEEDBACK, { flowchartId: fcId })
+        });
     }
+    window.fcMountTour = mountTour;
     document.querySelectorAll('.fc-toolbar-btn[data-fc-action]').forEach(function(btn){
         btn.addEventListener('click', function(){
             if (btn.classList.contains('locked')){ window.location.href = FC_MEMBERSHIP_URL; return; }
@@ -826,10 +811,80 @@ _setupFcRulesetSwitch('flowchart-ruleset-list');
             } else if (action === 'fullscreen'){
                 var fsPane = visiblePane();
                 if (fsPane) fullscreenPane(fsPane);
-            } else if (action === 'tour'){
-                var tourTarget = visiblePane();
-                if (tourTarget) tourPane(tourTarget);
             }
+        });
+    });
+})();
+
+// Full / Step / Quick 模式切換。狀態＝（目前 ruleset pill, mode），每次都由 render() 重新決定哪個 pane 顯示。
+(function(){
+    var bar = document.querySelector('.flowchart-modes');
+    if (!bar) return;
+    var stepPane = document.getElementById('fc-step-pane');
+    var actions = document.querySelector('.flowchart-actions');
+    var btns = {};
+    bar.querySelectorAll('.fc-mode-btn').forEach(function(b){ btns[b.getAttribute('data-fc-mode')] = b; });
+    var mode = 'full';
+    var unmount = null;
+
+    function current(){
+        var p = document.querySelector('#flowchart-ruleset-list .flowchart-ruleset-pill.active');
+        if (p) return { key: p.getAttribute('data-ruleset-key'), quick: p.getAttribute('data-quick-key') || '' };
+        return { key: bar.getAttribute('data-first-key'), quick: bar.getAttribute('data-first-quick') || '' };
+    }
+    function show(id){
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('fc-viewer-hidden');
+        return el;
+    }
+    function render(){
+        var c = current();
+        var hasQuick = !!c.quick;
+        btns.quick.classList.toggle('disabled', !hasQuick);
+        btns.quick.setAttribute('aria-disabled', hasQuick ? 'false' : 'true');
+        btns.quick.title = hasQuick ? '' : (btns.quick.getAttribute('data-na-title') || '');
+        if (mode === 'quick' && !hasQuick) mode = 'full';
+
+        if (unmount) { try { unmount(); } catch (e) {} unmount = null; }
+        document.querySelectorAll('[id^="fc-viewer-"]').forEach(function(el){ el.classList.add('fc-viewer-hidden'); });
+        stepPane.classList.add('fc-viewer-hidden');
+
+        var fullPane = document.getElementById('fc-viewer-' + c.key);
+        if (mode === 'quick') {
+            show('fc-viewer-' + c.quick);
+        } else if (mode === 'step') {
+            var u = fullPane && window.fcMountTour ? window.fcMountTour(fullPane, stepPane) : null;
+            if (u) { unmount = u; stepPane.classList.remove('fc-viewer-hidden'); }
+            else { mode = 'full'; show('fc-viewer-' + c.key); }
+        } else {
+            show('fc-viewer-' + c.key);
+        }
+        Object.keys(btns).forEach(function(k){ btns[k].classList.toggle('active', k === mode); });
+        if (actions) actions.classList.toggle('fc-step-active', mode === 'step');
+        // 文字版大綱跟著 Full Flow；Quick 沒有大綱，先收起來
+        document.querySelectorAll('[id^="fc-text-"]').forEach(function(el){
+            el.hidden = (mode === 'quick') || el.id !== 'fc-text-' + c.key;
+        });
+    }
+    window.fcRender = render;
+    // 預覽 Quick Flow（?preview=<quick id>）：開頁就在 Quick 模式。先切到指向它的 ruleset，
+    // 否則目前 pill 沒有 Quick，會被退回 Full。
+    var startQuick = bar.getAttribute('data-start-quick');
+    if (startQuick) {
+        var pill = document.querySelector('#flowchart-ruleset-list .flowchart-ruleset-pill[data-quick-key="' + startQuick + '"]');
+        if (pill && !pill.classList.contains('active') && !pill.classList.contains('locked')) { pill.click(); }
+        mode = 'quick';
+    }
+    render();
+
+    Object.keys(btns).forEach(function(k){
+        btns[k].addEventListener('click', function(){
+            if (btns[k].classList.contains('locked')) { window.location.href = FC_MEMBERSHIP_URL; return; }
+            if (btns[k].classList.contains('disabled')) return;
+            if (k === mode) return;
+            mode = k;
+            if (window.trackFlowchart && k !== 'full') { window.trackFlowchart('mode_' + k); }
+            render();
         });
     });
 })();

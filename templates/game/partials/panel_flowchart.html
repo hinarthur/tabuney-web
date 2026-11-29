@@ -7,12 +7,30 @@
                     <p>{% t "game.flowchart.h2_desc" %}</p>
                 </div>
                 <div class="flowchart-tab-header">
+                    {% t 'game.flowchart.mode.quick_unavailable' as fc_quick_na %}
+                    <div class="flowchart-modes" role="group"
+                         data-start-quick="{{ flowchart_start_quick }}"
+                         data-first-key="{{ flowchart_charts.0.key }}"
+                         data-first-quick="{{ flowchart_charts.0.quick_key|default:'' }}">
+                        <button type="button" class="fc-mode-btn active" data-fc-mode="full">
+                            <i class="fa-solid fa-sitemap"></i><span>{% t 'game.flowchart.mode.full' %}</span>
+                        </button>
+                        <button type="button" class="fc-mode-btn{% if not can_flowchart_tour %} locked{% endif %}" data-fc-mode="step">
+                            {% if not can_flowchart_tour %}<i class="fas fa-lock"></i>{% endif %}
+                            <i class="fa-solid fa-shoe-prints"></i><span>{% t 'game.flowchart.mode.step' %}</span>
+                        </button>
+                        <button type="button" class="fc-mode-btn" data-fc-mode="quick"
+                                data-na-title="{{ fc_quick_na|force_escape }}">
+                            <i class="fa-solid fa-diagram-project"></i><span>{% t 'game.flowchart.mode.quick' %}</span>
+                        </button>
+                    </div>
                     {% if flowchart_charts|length > 1 %}
                     <div id="flowchart-ruleset-list" class="flowchart-ruleset-list">
                         {% for fc in flowchart_charts %}
                         <button type="button"
                                 class="flowchart-ruleset-pill{% if fc.locked %} locked{% endif %}{% if forloop.first and not fc.locked %} active{% endif %}"
                                 data-ruleset-key="{{ fc.key }}"
+                                data-quick-key="{{ fc.quick_key|default:'' }}"
                                 data-show-print="{% if fc.show_print_button %}1{% else %}0{% endif %}"
                                 {% if fc.locked %}title="{% t 'game.flowchart.paid_feature' %}"{% endif %}>
                             {% if fc.locked %}<i class="fas fa-lock"></i>{% endif %}
@@ -22,12 +40,6 @@
                     </div>
                     {% endif %}
                     <div class="flowchart-actions{% if flowchart_charts|length > 1 %} with-divider{% endif %}">
-                        <button type="button" class="fc-toolbar-btn{% if not can_flowchart_tour %} locked{% endif %}"
-                                data-fc-action="tour"
-                                title="{% if not can_flowchart_tour %}{% t 'game.flowchart.paid_feature' %}{% else %}{% t 'game.flowchart.tour' %}{% endif %}">
-                            {% if not can_flowchart_tour %}<i class="fas fa-lock"></i>{% endif %}
-                            <i class="fa-solid fa-shoe-prints"></i>
-                        </button>
                         <button type="button" class="fc-toolbar-btn{% if not can_flowchart_fullscreen %} locked{% endif %}"
                                 data-fc-action="fullscreen"
                                 title="{% if not can_flowchart_fullscreen %}{% t 'game.flowchart.paid_feature' %}{% else %}{% t 'game.flowchart.fullscreen' %}{% endif %}">
@@ -65,6 +77,13 @@
                     {% endif %}
                 </div>
                 {% endfor %}
+                {% for q in flowchart_quick_charts %}
+                <div id="fc-viewer-{{ q.key }}"
+                     class="fc-viewer-pane fc-viewer-hidden"
+                     data-ruleset-label="{{ q.title }}"
+                     data-fc-id="{{ q.id }}"></div>
+                {% endfor %}
+                <div id="fc-step-pane" class="fc-viewer-pane fc-viewer-hidden" data-ruleset-label=""></div>
                 <p class="fc-flowchart-footnote">{% t "game.flowchart.footnote" %}</p>
                 {% for fc in flowchart_charts %}
                 {% include "game/partials/flowchart_textview.html" with fc=fc %}

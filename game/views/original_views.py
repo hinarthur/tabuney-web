@@ -506,6 +506,10 @@ class EditionDetailView(DetailView):
 
         flowchart_charts = []
         flowchart_viewer_configs = []
+        flowchart_quick_charts = []
+        quick_keys = {}
+        flowchart_start_quick = ""
+        from game import flowchart_review as fr_review
         try:
             from game.models import RulebookFlowchart
             chart_filter = Q(linked_editions=edition)
@@ -515,11 +519,17 @@ class EditionDetailView(DetailView):
             # 發布前預覽（?preview=<flowchart_id>，限後台人員）：那一張圖改顯示草稿，
             # 未發布的也加進來，其餘照常是公開版。沒權限的人帶這個參數一律忽略。
             preview_chart = self._flowchart_preview_chart(chart_filter)
+            # 預覽的是 Quick Flow：它不進 ruleset 清單，改成開頁就切到 Quick 模式顯示草稿
+            preview_quick = None
+            if preview_chart is not None and preview_chart.kind == "quick":
+                preview_quick, preview_chart = preview_chart, None
 
             # 公開頁只讀 reviewer 核准的快照（publication.content），不讀編輯中的草稿
-            charts = RulebookFlowchart.objects.published().filter(
+            charts = RulebookFlowchart.objects.published().full().filter(
                 chart_filter,
-            ).select_related("rulebook__language", "publication").distinct().annotate(
+            ).select_related(
+                "rulebook__language", "publication", "quick_flow__publication",
+            ).distinct().annotate(
                 initial_first=Case(
                     When(initial=True, then=0),
                     default=1,
@@ -572,10 +582,44 @@ class EditionDetailView(DetailView):
                     "show_print_button": chart.show_print_button,
                     # 文字版大綱：付費鎖住的 ruleset 一律留 None，內容不進頁面原始碼。
                     "outline": None,
+                    # 對應的 Quick Flow（沒有、未公開或被鎖住時為 None）
+                    "quick_key": None,
                 }
                 flowchart_charts.append(chart_entry)
                 if locked:
                     continue
+
+                # Quick Flow：多張 Full Flow 可指向同一張，以 id 去重只輸出一份 config
+                qf = chart.quick_flow
+                if qf is not None:
+                    qf_live = getattr(getattr(qf, "publication", None), "is_live", False)
+                    qf_preview = (
+                        self.request.GET.get(fr_review.PREVIEW_PARAM) == str(qf.pk)
+                        and fr_review.can_preview(self.request.user)
+                    )
+                    qf_content = qf.effective_json if qf_preview else (
+                        qf.publication.content if qf_live else None
+                    )
+                    qf_locked = not qf_preview and not qf.initial and not can_fc_non_initial
+                    if qf_content and not qf_locked:
+                        qkey = quick_keys.get(qf.pk)
+                        if qkey is None:
+                            qkey = f"q{len(quick_keys)}"
+                            quick_keys[qf.pk] = qkey
+                            from game.rag.flowchart.i18n import localize as _loc
+                            flowchart_viewer_configs.append({
+                                "mountId": f"fc-viewer-{qkey}",
+                                "reactFlowData": _loc(qf_content, interface_lang),
+                                "detail": qf.detail,
+                                "rulebookTitle": edition.name,
+                                "isAdjusted": True,
+                                "readOnly": True,
+                            })
+                            flowchart_quick_charts.append({
+                                "key": qkey, "id": str(qf.id),
+                                "title": qf.display_name,
+                            })
+                        chart_entry["quick_key"] = qkey
                 # 一律自動在地化成目前介面語言（不再有付費翻譯按鈕/開關，所有會員含未登入者皆適用）。
                 from game.rag.flowchart.i18n import localize
                 effective = localize(effective, interface_lang)
@@ -600,6 +644,31 @@ class EditionDetailView(DetailView):
                     "isAdjusted": True,
                     "readOnly": True,
                 })
+
+            if preview_quick is not None and preview_quick.effective_json:
+                qkey = quick_keys.get(preview_quick.pk)
+                if qkey is None:
+                    # 沒有任何已發布的 Full Flow 指向這張 Quick：另外輸出草稿 pane，
+                    # 並掛在第一個可用的 ruleset 上，Quick 按鈕才點得到
+                    from game.rag.flowchart.i18n import localize as _loc
+                    qkey = f"q{len(quick_keys)}"
+                    quick_keys[preview_quick.pk] = qkey
+                    flowchart_viewer_configs.append({
+                        "mountId": f"fc-viewer-{qkey}",
+                        "reactFlowData": _loc(preview_quick.effective_json, interface_lang),
+                        "detail": preview_quick.detail,
+                        "rulebookTitle": edition.name,
+                        "isAdjusted": True,
+                        "readOnly": True,
+                    })
+                    flowchart_quick_charts.append({
+                        "key": qkey, "id": str(preview_quick.id),
+                        "title": preview_quick.display_name,
+                    })
+                    target = next((e for e in flowchart_charts if not e["locked"]), None)
+                    if target is not None:
+                        target["quick_key"] = qkey
+                flowchart_start_quick = qkey
         except Exception:
             logger.exception("flowchart context 建構失敗 edition=%s", edition.id)
 
@@ -611,6 +680,8 @@ class EditionDetailView(DetailView):
 
         context["flowchart_charts"] = flowchart_charts
         context["flowchart_viewer_configs"] = flowchart_viewer_configs
+        context["flowchart_quick_charts"] = flowchart_quick_charts
+        context["flowchart_start_quick"] = flowchart_start_quick
         context["has_flowchart"] = True
 
         preview_chart = getattr(self, "_preview_chart", None)

@@ -131,7 +131,11 @@ function DiamondLabel({ text, color, ids }: { text: string; color: string; ids?:
   const id = useNodeId();
   const { getNode, updateNode } = useReactFlow();
   const measureRef = useRef<HTMLSpanElement>(null);
+  // 唯讀檢視（公開頁、預覽、導覽）一律用存好的尺寸，不依（譯文）長度自動長大，
+  // 版面才不會因語言不同而變動；只有編輯器會自動調整。
+  const readOnly = useContext(ReadOnlyContext);
   useLayoutEffect(() => {
+    if (readOnly) return;
     const m = measureRef.current;
     const node = id ? getNode(id) : undefined;
     if (!m || !node) return;
@@ -149,7 +153,7 @@ function DiamondLabel({ text, color, ids }: { text: string; color: string; ids?:
     if (w > curW + 0.5 || h > curH + 0.5) {
       updateNode(id!, { style: { ...(node.style ?? {}), width: w, height: h } });
     }
-  }, [measureText, id]);
+  }, [measureText, id, readOnly]);
   return (
     <>
       <span ref={measureRef} aria-hidden style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", fontSize: DIAMOND_FONT, lineHeight: 1.2, whiteSpace: "pre-wrap", overflowWrap: "anywhere", boxSizing: "border-box" }}>{measureText}</span>

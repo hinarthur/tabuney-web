@@ -59,7 +59,7 @@ def describe_exception(exc, limit=400, max_depth=4):
 SUPERSEDE_RULES = {
     # model 名稱: (natural key 欄位, 要轉掛到新 row 的依附關係)
     "RulebookFlowchart": (
-        ("rulebook_id", "ruleset"),
+        ("rulebook_id", "kind", "ruleset"),
         (("game.FlowchartSuggestion", "flowchart_id"),
          ("game.RulebookScript", "source_flowchart_id"),
          # 審核紀錄是 CASCADE，不轉掛的話舊圖一刪整段審核歷史就跟著沒了

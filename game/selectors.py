@@ -171,7 +171,7 @@ def random_flowchart_editions(limit):
     """
     from game.models import RulebookFlowchart
 
-    published = RulebookFlowchart.objects.published()
+    published = RulebookFlowchart.objects.published().full()
     edition_ids = set(published.values_list('rulebook__edition_id', flat=True))
     edition_ids |= set(published.values_list('linked_editions__id', flat=True))
     edition_ids.discard(None)
@@ -280,7 +280,7 @@ def hero_step_flow(lang):
         return None
 
     chart = (
-        RulebookFlowchart.objects.published()
+        RulebookFlowchart.objects.published().full()
         .filter(Q(linked_editions=edition) | Q(rulebook__edition=edition),
                 ruleset=HERO_FLOW_RULESET)
         .select_related("publication").distinct().first()
@@ -391,7 +391,7 @@ def annotate_rank_score(queryset, today=None):
     has_script_linked = script.filter(linked_editions=OuterRef('pk'))
 
     # 已發布＝有 reviewer 核准的快照，核准時已擋掉空圖，不必再判斷內容是否為空
-    flowchart = RulebookFlowchart.objects.published()
+    flowchart = RulebookFlowchart.objects.published().full()
     has_flowchart_own = flowchart.filter(rulebook__edition=OuterRef('pk'))
     has_flowchart_linked = flowchart.filter(linked_editions=OuterRef('pk'))
     # rulesbot ready 只算這個版本自己底下就緒的規則書（等同卡片的 chat 徽章 matched 狀態）
@@ -484,7 +484,7 @@ def editions_with_published_flowchart(edition_ids):
     """這批 edition 裡，哪些有至少一張「看得到內容」的已發布流程圖。
 
     回傳 edition id 的 set。判準兩件事，缺一不可：
-      1. 已發布（RulebookFlowchart.objects.published()，即有 reviewer 核准且未下架的
+      1. 已發布（RulebookFlowchart.objects.published().full()，即有 reviewer 核准且未下架的
          FlowchartPublication）。核准時已擋掉空圖，所以已發布必然有內容，對應
          _flowchart_context 裡的 `if not effective: continue`。
       2. 來源兩種都算：自己 rulebook 底下的圖，以及被直接標記共用的
@@ -505,7 +505,7 @@ def editions_with_published_flowchart(edition_ids):
     if not edition_ids:
         return set()
 
-    non_empty = RulebookFlowchart.objects.published()
+    non_empty = RulebookFlowchart.objects.published().full()
 
     found = set(
         non_empty.filter(rulebook__edition_id__in=edition_ids)
@@ -861,7 +861,7 @@ def edition_tab_flags(edition, content_rulebooks):
         base |= Q(rulebook__in=content_rulebooks)
 
     # 已發布必然非空（核准時擋掉空圖），對應完整建構裡的 `if not effective: continue`。
-    has_flowchart = RulebookFlowchart.objects.published().filter(base).exists()
+    has_flowchart = RulebookFlowchart.objects.published().full().filter(base).exists()
 
     # effective_text = adjusted_text or script_text，所以「有講稿」＝兩者不同時為空
     has_script = RulebookScript.objects.filter(
@@ -877,7 +877,7 @@ def get_edition_flowchart(edition):
     """取這款遊戲人工核可過的流程圖 JSON，沒有就回 None。"""
     try:
         from game.models import RulebookFlowchart
-        fc = RulebookFlowchart.objects.published().filter(
+        fc = RulebookFlowchart.objects.published().full().filter(
             rulebook__edition__game=edition.game,
         ).select_related("publication").order_by("display_order", "-initial", "ruleset").first()
         if fc:

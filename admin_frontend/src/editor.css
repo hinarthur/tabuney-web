@@ -71,6 +71,12 @@
   position: fixed;
   inset: 0;
 }
+/* Step Flow 嵌在頁面的 #fc-step-pane 內（不是獨立視窗），填滿 pane 即可 */
+.fc-tour-embedded {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
 
 /* Tour turns off selecting/dragging, and React Flow then sets inline
    pointer-events:none on every node wrapper — which also kills the legend

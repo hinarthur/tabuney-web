@@ -848,12 +848,28 @@ class GameSyncService:
         count = qs.count()
         if count == 0:
             return None
+        data = _strip_local_fields(
+            model_label, json.loads(django_serializers.serialize("json", qs)),
+        )
+        if model_label == "game.rulebookflowchart":
+            # Quick Flow 先於指向它的 Full Flow 寫入；Full Flow 指向「從未發布、
+            # VPS 上不會存在」的 Quick Flow 時清掉指向，避免 FK 斷掉。
+            from game.models import RulebookFlowchart
+            in_payload = {d["pk"] for d in data}
+            refs = {d["fields"].get("quick_flow") for d in data} - {None} - in_payload
+            ok_refs = {
+                str(pk) for pk in RulebookFlowchart.objects.published()
+                .filter(pk__in=refs).values_list("pk", flat=True)
+            }
+            for d in data:
+                qf = d["fields"].get("quick_flow")
+                if qf and qf not in in_payload and str(qf) not in ok_refs:
+                    d["fields"]["quick_flow"] = None
+            data.sort(key=lambda d: d["fields"].get("kind") != "quick")
         return {
             "model": model_label,
             "count": count,
-            "data": _strip_local_fields(
-                model_label, json.loads(django_serializers.serialize("json", qs)),
-            ),
+            "data": data,
         }
 
     def _flowchart_text_hashes(self, flowchart_qs):

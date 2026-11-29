@@ -73,7 +73,7 @@ class EditionFlowchartSitemap(Sitemap):
 
         # 只取判斷要用的欄位：不載入草稿 JSON 與 rulebook 全文
         charts = (
-            RulebookFlowchart.objects.published()
+            RulebookFlowchart.objects.published().full()
             .filter(initial=True)
             .select_related("rulebook", "publication")
             .only("id", "rulebook_id", "rulebook__edition_id", "publication__content")

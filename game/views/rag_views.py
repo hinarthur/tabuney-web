@@ -194,6 +194,7 @@ class RulebookFlowchartView(APIView):
                 return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
             obj = RulebookFlowchart.objects.filter(
                 rulebook_id=rulebook_id, ruleset=p["ruleset"],
+                kind=request.query_params.get("kind") or "full",
             ).first()
             if obj is None or not obj.effective_json:
                 return Response({"error": "not_found"}, status=status.HTTP_404_NOT_FOUND)
@@ -332,7 +333,8 @@ class RulebookFlowchartAdjustView(APIView):
             or "basic"
         )
         obj = RulebookFlowchart.objects.filter(
-            rulebook_id=rulebook_id, ruleset=ruleset
+            rulebook_id=rulebook_id, ruleset=ruleset,
+            kind=request.data.get("kind") or request.query_params.get("kind") or "full",
         ).first()
         if not obj:
             return Response(

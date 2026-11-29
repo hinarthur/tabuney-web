@@ -80,6 +80,9 @@ const PAGE_FRAME_OPTIONS = [
   { label: "A3 Landscape", short: "A3↔", w: 1191, h: 842 },
   { label: "A4 Portrait",  short: "A4↕", w: 595, h: 842 },
   { label: "A4 Landscape", short: "A4↔", w: 842, h: 595 },
+  // A5 (148×210 mm) / A6 (105×148 mm)：只提供直式
+  { label: "A5 Portrait",  short: "A5↕", w: 420, h: 595 },
+  { label: "A6 Portrait",  short: "A6↕", w: 298, h: 420 },
   // 16:9，高度與 A4 Landscape 相同
   { label: "16:9",         short: "16:9", w: 1058, h: 595 },
 ];

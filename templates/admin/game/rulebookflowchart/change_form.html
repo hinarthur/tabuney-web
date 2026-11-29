@@ -88,7 +88,7 @@
   window.FLOWCHART_EDITOR_CONFIG = {
     reactFlowData: rfData,
     adjustedJson: adjData,
-    adjustUrl: "{{ adjust_url }}",
+    adjustUrl: "{{ adjust_url|escapejs }}",
     csrfToken: "{{ csrf_token }}",
     detail: "{{ original.detail }}",
     rulebookTitle: {{ rulebook_title_json|safe }},

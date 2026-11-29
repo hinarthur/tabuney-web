@@ -1399,6 +1399,12 @@ class RulebookFlowchartQuerySet(models.QuerySet):
         """對外公開中的圖（有 reviewer 核准、且沒被下架）。內容要讀 publication.content。"""
         return self.filter(publication__is_live=True)
 
+    def full(self):
+        return self.filter(kind="full")
+
+    def quick(self):
+        return self.filter(kind="quick")
+
 
 class RulebookFlowchart(TimeStampedModel):
     """
@@ -1410,7 +1416,22 @@ class RulebookFlowchart(TimeStampedModel):
         CONCISE = "concise", "Concise"      # 主流程概覽 ~7-12 nodes
         DETAILED = "detailed", "Detailed"   # 完整條件分支 ~25-40 nodes
 
+    class Kind(models.TextChoices):
+        FULL = "full", "Full Flow"
+        QUICK = "quick", "Quick Flow"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    # Full Flow＝完整流程圖；Quick Flow＝精簡版（顯示名稱用 game name），
+    # 一張 Quick Flow 可被多張 Full Flow 指向（見 quick_flow）。
+    kind = models.CharField(
+        max_length=10, choices=Kind.choices, default=Kind.FULL, db_index=True,
+    )
+    quick_flow = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="full_flows", limit_choices_to={"kind": "quick"},
+        help_text="（僅 Full Flow）此圖對應的 Quick Flow",
+    )
 
     rulebook = models.ForeignKey(
         Rulebook,
@@ -1508,8 +1529,8 @@ class RulebookFlowchart(TimeStampedModel):
         verbose_name_plural = "flowcharts"
         constraints = [
             models.UniqueConstraint(
-                fields=["rulebook", "ruleset"],
-                name="uq_flowchart_rulebook_ruleset",
+                fields=["rulebook", "kind", "ruleset"],
+                name="uq_flowchart_rulebook_kind_ruleset",
             )
         ]
         indexes = [
@@ -1521,6 +1542,25 @@ class RulebookFlowchart(TimeStampedModel):
 
     def __str__(self):
         return f"Flowchart[{self.detail}] {self.rulebook_id} ({self.ruleset})"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.quick_flow_id:
+            if self.kind == self.Kind.QUICK:
+                raise ValidationError({"quick_flow": "Quick Flow 不能再指向 Quick Flow"})
+            if self.quick_flow.kind != self.Kind.QUICK:
+                raise ValidationError({"quick_flow": "只能指向 Quick Flow"})
+
+    @property
+    def display_name(self):
+        """Quick Flow 以 game name 顯示；Full Flow 回傳 rulebook 標題。"""
+        if self.kind == self.Kind.QUICK:
+            try:
+                ed = self.rulebook.edition
+                return ed.game.canonical_name or ed.name
+            except Exception:
+                return self.rulebook.title
+        return self.rulebook.title
 
     @property
     def effective_json(self):

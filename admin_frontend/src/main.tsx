@@ -33,10 +33,28 @@ declare global {
       isAdjusted: boolean;
       readOnly: boolean;
     }>;
-    // Set by the popup window opened from the 👣 toolbar button
+    // Legacy popup entry (no longer used by the edition page)
     FLOWCHART_TOUR_CONFIG?: TourConfig;
+    // Step Flow: mounts the guided tour inside an in-page pane; returns unmount
+    mountFlowchartTour?: (el: HTMLElement, cfg: TourConfig) => () => void;
   }
 }
+
+window.mountFlowchartTour = (el, cfg) => {
+  const host = document.createElement("div");
+  host.className = "fc-tour-embedded";
+  el.appendChild(host);
+  const r = createRoot(host);
+  r.render(
+    <React.StrictMode>
+      <FlowchartTour config={cfg} />
+    </React.StrictMode>
+  );
+  return () => {
+    r.unmount();
+    host.remove();
+  };
+};
 
 const root = document.getElementById("flowchart-editor-root");
 if (root) {
