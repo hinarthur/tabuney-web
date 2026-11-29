@@ -811,6 +811,14 @@ class GameSyncService:
                 if count == 0:
                     continue
 
+                if model_name.lower() == "rulebookflowchart":
+                    # 需要處理 quick_flow 的 FK 順序 / 補送被指向的 Quick Flow
+                    entry = self._serialize_entry(f"{app_label}.{model_name.lower()}", qs)
+                    layer_entries.append(entry)
+                    total_count += entry["count"]
+                    model_stats[f"{app_label}.{model_name}"] = entry["count"]
+                    continue
+
                 # Serialize using Django's built-in serializer
                 json_str = django_serializers.serialize(
                     "json",
@@ -857,13 +865,20 @@ class GameSyncService:
             from game.models import RulebookFlowchart
             in_payload = {d["pk"] for d in data}
             refs = {d["fields"].get("quick_flow") for d in data} - {None} - in_payload
-            ok_refs = {
-                str(pk) for pk in RulebookFlowchart.objects.published()
-                .filter(pk__in=refs).values_list("pk", flat=True)
-            }
+            # delta 時被指向的 Quick Flow 可能沒改過、不在這批 payload 內，
+            # VPS 也未必有（先前同步失敗 / PK 漂移）→ 已發布的一律補進 payload，
+            # 否則 Full Flow 寫入會 FK 失敗、整批 rollback。
+            extra_qs = RulebookFlowchart.objects.published().filter(pk__in=refs)
+            if extra_qs.exists():
+                data.extend(_strip_local_fields(
+                    model_label,
+                    json.loads(django_serializers.serialize("json", extra_qs)),
+                ))
+                count = len(data)
+            ok_refs = {str(d["pk"]) for d in data}
             for d in data:
                 qf = d["fields"].get("quick_flow")
-                if qf and qf not in in_payload and str(qf) not in ok_refs:
+                if qf and str(qf) not in ok_refs:
                     d["fields"]["quick_flow"] = None
             data.sort(key=lambda d: d["fields"].get("kind") != "quick")
         return {
