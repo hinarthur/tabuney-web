@@ -402,7 +402,7 @@
             <tr>
                 <th title="有 PDF 但 whole_context 還是空的">待處理</th>
                 <th title="whole_context 非空，rulesbot 可回答">Rulesbot</th>
-                <th title="已核准公開的流程圖：入門圖（initial=true）| 變體圖（initial=false）">Flowchart (ini | variant)</th>
+                <th title="已核准公開的流程圖：入門圖（initial=true）| 變體圖（initial=false）| Quick Flow（kind=quick）">Flowchart (ini | variant | quick)</th>
                 <th title="已送審、等待 reviewer 核准的流程圖">Flowchart 待審</th>
                 <th>Script（已公開）</th>
                 <th>PLATVM（非零）</th>
@@ -1999,7 +1999,7 @@
             document.getElementById('rulebook-indexed-count').innerText = data['rulebook_indexed_count'];
             document.getElementById('rulebook-pending-count').innerText = data['rulebook_pending_count'];
             document.getElementById('rulebook-flowchart-translated-count').innerText =
-                (data['rulebook_flowchart_initial_count'] ?? '-') + ' | ' + (data['rulebook_flowchart_variant_count'] ?? '-');
+                (data['rulebook_flowchart_initial_count'] ?? '-') + ' | ' + (data['rulebook_flowchart_variant_count'] ?? '-') + ' | ' + (data['rulebook_flowchart_quick_count'] ?? '-');
             document.getElementById('rulebook-flowchart-pending-review-count').innerText = data['rulebook_flowchart_pending_review_count'] ?? '-';
             document.getElementById('rulebook-script-published-count').innerText = data['rulebook_script_published_count'] ?? '-';
             document.getElementById('game-platvm-non-zero-count').innerText = data['game_platvm_non_zero_count'];
