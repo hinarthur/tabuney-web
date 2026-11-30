@@ -175,6 +175,28 @@ class QuickFlowAdminTests(TestCase):
             self.assertEqual(f.quick_flow_id, quick.pk)
         self.assertEqual(quick.full_flows.count(), 2)
 
+    def test_quick_flow_autocomplete_lists_only_same_game_quicks_by_ruleset(self):
+        tribe, _ = Tribe.objects.get_or_create(pk=1, defaults={"language": "en", "name": "English"})
+        q_same = RulebookFlowchart.objects.create(
+            rulebook=self.f1.rulebook, ruleset="fast-play", kind="quick", react_flow_json=FULL_JSON,
+        )
+        other_game = Game.objects.create(canonical_name="Other Game")
+        other_ed = Edition.objects.create(game=other_game, name="Other Game", slug="other-game")
+        other_rb = Rulebook.objects.create(edition=other_ed, title="OG Rules", language=tribe)
+        RulebookFlowchart.objects.create(
+            rulebook=other_rb, ruleset="fast-other", kind="quick", react_flow_json=FULL_JSON,
+        )
+        r = self.client.get(
+            reverse("admin:autocomplete"),
+            {"term": "fast", "app_label": "game", "model_name": "rulebookflowchart",
+             "field_name": "quick_flow"},
+            HTTP_REFERER=f"http://testserver/power/game/rulebookflowchart/{self.f1.pk}/change/",
+        )
+        self.assertEqual(r.status_code, 200)
+        results = r.json()["results"]
+        self.assertEqual([x["text"] for x in results], ["fast-play"])
+        self.assertEqual(results[0]["id"], str(q_same.pk))
+
     def test_changelist_renders_quick_flow_column(self):
         self.client.post(reverse("admin:game_rulebookflowchart_changelist"), {
             "action": "create_quick_flow", "_selected_action": [str(self.f1.pk)],

@@ -1541,6 +1541,9 @@ class RulebookFlowchart(TimeStampedModel):
         ]
 
     def __str__(self):
+        # Quick Flow 只顯示 ruleset 名稱（用在 Full Flow 編輯頁的 Quick flow 下拉選單）
+        if self.kind == self.Kind.QUICK:
+            return self.ruleset
         return f"Flowchart[{self.detail}] {self.rulebook_id} ({self.ruleset})"
 
     def clean(self):

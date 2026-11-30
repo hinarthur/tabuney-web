@@ -6236,9 +6236,29 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
             level=messages.SUCCESS,
         )
 
-    search_fields = ("rulebook__title", "rulebook__edition__game__canonical_name")
+    search_fields = ("rulebook__title", "rulebook__edition__game__canonical_name", "ruleset")
     ordering = ("-updated_at",)
-    autocomplete_fields = ("rulebook", "linked_editions")
+    # quick_flow 也走 autocomplete：輸入即搜尋、分頁載入，不再一次載入全部 Quick Flow
+    autocomplete_fields = ("rulebook", "linked_editions", "quick_flow")
+
+    def get_search_results(self, request, queryset, search_term):
+        queryset, use_distinct = super().get_search_results(request, queryset, search_term)
+        # 作為 Full Flow 的 quick_flow 欄位被查詢時：只列 Quick Flow，
+        # 而且限同一個遊戲（從 referer 的編輯頁網址判斷目前這張圖），
+        # 候選才不會隨 Quick Flow 越建越多，也不會出現別款遊戲的同名 ruleset。
+        if request.GET.get("field_name") == "quick_flow":
+            queryset = queryset.filter(kind="quick")
+            try:
+                import re
+                m = re.search(r"/([0-9a-f-]{36})/change/", request.META.get("HTTP_REFERER", ""))
+                if m:
+                    current = RulebookFlowchart.objects.select_related("rulebook__edition").get(pk=m.group(1))
+                    queryset = queryset.filter(
+                        rulebook__edition__game_id=current.rulebook.edition.game_id,
+                    )
+            except Exception:
+                pass
+        return queryset, use_distinct
     readonly_fields = (
         "id", "edition", "detail",
         "prompt_version", "llm_model", "created_at", "updated_at",
