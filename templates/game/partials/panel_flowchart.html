@@ -24,22 +24,7 @@
                             <i class="fa-solid fa-diagram-project"></i><span>{% t 'game.flowchart.mode.quick' %}</span>
                         </button>
                     </div>
-                    {% if flowchart_charts|length > 1 %}
-                    <div id="flowchart-ruleset-list" class="flowchart-ruleset-list">
-                        {% for fc in flowchart_charts %}
-                        <button type="button"
-                                class="flowchart-ruleset-pill{% if fc.locked %} locked{% endif %}{% if forloop.first and not fc.locked %} active{% endif %}"
-                                data-ruleset-key="{{ fc.key }}"
-                                data-quick-key="{{ fc.quick_key|default:'' }}"
-                                data-show-print="{% if fc.show_print_button %}1{% else %}0{% endif %}"
-                                {% if fc.locked %}title="{% t 'game.flowchart.paid_feature' %}"{% endif %}>
-                            {% if fc.locked %}<i class="fas fa-lock"></i>{% endif %}
-                            <span>{{ fc.ruleset_label|capfirst }}</span>
-                        </button>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                    <div class="flowchart-actions{% if flowchart_charts|length > 1 %} with-divider{% endif %}">
+                    <div class="flowchart-actions">
                         <button type="button" class="fc-toolbar-btn{% if not can_flowchart_fullscreen %} locked{% endif %}"
                                 data-fc-action="fullscreen"
                                 title="{% if not can_flowchart_fullscreen %}{% t 'game.flowchart.paid_feature' %}{% else %}{% t 'game.flowchart.fullscreen' %}{% endif %}">
@@ -63,6 +48,23 @@
                         </button>
                     </div>
                 </div>
+                    {% if flowchart_charts|length > 1 %}
+                <div class="flowchart-ruleset-row">
+                    <div id="flowchart-ruleset-list" class="flowchart-ruleset-list">
+                        {% for fc in flowchart_charts %}
+                        <button type="button"
+                                class="flowchart-ruleset-pill{% if fc.locked %} locked{% endif %}{% if forloop.first and not fc.locked %} active{% endif %}"
+                                data-ruleset-key="{{ fc.key }}"
+                                data-quick-key="{{ fc.quick_key|default:'' }}"
+                                data-show-print="{% if fc.show_print_button %}1{% else %}0{% endif %}"
+                                {% if fc.locked %}title="{% t 'game.flowchart.paid_feature' %}"{% endif %}>
+                            {% if fc.locked %}<i class="fas fa-lock"></i>{% endif %}
+                            <span>{{ fc.ruleset_label|capfirst }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                    {% endif %}
                 {% for fc in flowchart_charts %}
                 <div id="fc-viewer-{{ fc.key }}"
                      class="fc-viewer-pane{% if not forloop.first %} fc-viewer-hidden{% endif %}"
