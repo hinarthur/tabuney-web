@@ -239,6 +239,18 @@
     <p id="stats-error" style="color:#ba2121;font-weight:bold;"></p>
 </div>
 
+<div class="module" id="quick-actions">
+    <h2>快捷操作</h2>
+    <form method="post" action="{% url 'admin_gc_flowchart_texts' %}" style="display:inline" onsubmit="return confirm('刪除沒有任何流程圖引用的譯文？');">
+        {% csrf_token %}
+        <button type="submit">🧹 清理 Flowchart 孤兒譯文</button>
+    </form>
+    <form method="post" action="{% url 'admin_delta_sync' %}" style="display:inline" onsubmit="return confirm('執行 Delta Sync 到 VPS？');">
+        {% csrf_token %}
+        <button type="submit">⚡ Delta Sync to VPS</button>
+    </form>
+</div>
+
 {% comment %} ── 待辦 ─────────────────────────────────────────────────────
    只放「數字 > 0 就代表有事要做」的東西，其餘統計一律進下面的分頁。
    數字由 renderTodo() 填；正式站還沒部署新欄位時顯示「—」而不是 0。{% endcomment %}

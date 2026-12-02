@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 import feedparser
 import requests
 from django.http import HttpResponse
+from django.views.decorators.http import require_POST
 from member.models import Member
 from feed.models import Work, Rss
 from game.models import Rulebook, RulebookFlowchart, RulebookScript, Game, GameSuggestion, GameSuggestionStatus, FlowchartSuggestion
@@ -388,3 +389,61 @@ class ErrorAlertAckView(APIView):
             },
         )
         return Response({'ok': True})
+
+
+# ─────────────────────────────
+# 後台首頁的常用快捷按鈕（POST + CSRF，做完帶訊息回首頁）
+# ─────────────────────────────
+
+@staff_member_required
+@require_POST
+def admin_gc_flowchart_texts(request):
+    """清理未使用的流程圖譯文（等同 manage.py gc_flowchart_translations）。"""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    from game.rag.flowchart.i18n import gc_translations
+
+    if not request.user.has_perm('game.delete_flowcharttexttranslation'):
+        messages.error(request, '沒有刪除流程圖譯文的權限。')
+        return redirect('admin:index')
+    res = gc_translations(dry_run=False)
+    messages.success(
+        request,
+        f"🧹 GC 完成：總計 {res['total']} 筆，在用 {res['in_use']} 段，"
+        f"刪除孤兒 {res['deleted']} 筆。",
+    )
+    return redirect('admin:index')
+
+
+@staff_member_required
+@require_POST
+def admin_delta_sync(request):
+    """Game 頁「Delta sync to VPS」的快捷版（全域，不看勾選）。"""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    from game.sync_service import GameSyncService
+
+    if not request.user.has_perm('game.change_game'):
+        messages.error(request, '沒有同步 Game 的權限。')
+        return redirect('admin:index')
+    try:
+        log = GameSyncService().run(sync_type='delta')
+    except Exception as e:
+        messages.error(request, f'❌ Delta sync 執行異常: {str(e)[:300]}')
+        return redirect('admin:index')
+
+    if log.status == 'success':
+        if log.records_sent == 0 and log.media_sent == 0:
+            messages.info(request, 'ℹ️ Delta sync: 沒有需要同步的資料 (一切已同步)')
+        else:
+            messages.success(
+                request,
+                f'✅ Delta sync 成功: {log.records_sent} 筆資料, {log.media_sent} 個檔案',
+            )
+    elif log.status == 'partial':
+        messages.warning(
+            request, f'⚠️ Delta sync 部分成功 ({log.records_sent} 筆已送): {log.error}'
+        )
+    else:
+        messages.error(request, f'❌ Delta sync 失敗: {log.error}')
+    return redirect('admin:index')

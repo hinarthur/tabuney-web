@@ -8,7 +8,10 @@ from django.views.generic import TemplateView, RedirectView
 from feed.views import FetchRssView
 from django.conf import settings
 from django.conf.urls.static import static
-from .admin import feed_panel, AdminStatsView, ErrorAlertAckView
+from .admin import (
+    feed_panel, AdminStatsView, ErrorAlertAckView,
+    admin_gc_flowchart_texts, admin_delta_sync,
+)
 from feedback.admin_views import feedback_inbox
 from messaging.admin_views import send_email
 from feed.sitemaps import WorkSitemap
@@ -63,6 +66,8 @@ urlpatterns = [
     path('power/fetch_rss/', FetchRssView.as_view()),
     path('power/AdminStatsView/', AdminStatsView.as_view(), name='admin_stats'),
     path('power/error-ack/', ErrorAlertAckView.as_view(), name='admin_error_ack'),
+    path('power/gc-flowchart-texts/', admin_gc_flowchart_texts, name='admin_gc_flowchart_texts'),
+    path('power/delta-sync/', admin_delta_sync, name='admin_delta_sync'),
     path('power/feedback-inbox/', feedback_inbox, name='admin_feedback_inbox'),
     path('power/send-email/', send_email, name='admin_send_email'),
     path('power/', admin.site.urls),
