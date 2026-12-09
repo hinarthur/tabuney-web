@@ -414,6 +414,9 @@ body:has(.main-header) {
 }
 
 .guide-cover img {
+    /* HTML 的 width/height 屬性只用來預留比例，實際尺寸仍由圖檔與 max-* 決定 */
+    width: auto;
+    height: auto;
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
@@ -1228,4 +1231,10 @@ body:has(.main-header) footer {
     .action-btn {
         transition: none;
     }
+}
+
+.home-faq {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 56px 20px 64px;
 }

@@ -12,7 +12,8 @@
 
 {% block extrahead %}
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="{% static 'css/index.css' %}?v=30">
+<link rel="stylesheet" href="{% static 'css/index.css' %}?v=33">
+<link rel="stylesheet" href="{% static 'css/faq.css' %}?v=6">
 {% endblock extrahead %}
 
 {% block content %}
@@ -94,7 +95,7 @@
     <div class="guides-grid">
         {% for edition in guide_editions %}
         <a class="guide-card" href="{{ edition.get_absolute_url }}flowchart/">
-            <div class="guide-cover"><img src="{{ edition.thumbnail.url }}" alt="" loading="lazy"></div>
+            <div class="guide-cover"><img src="{{ edition.thumbnail.url }}" alt="" width="400" height="420" loading="lazy"></div>
             <h3 class="guide-name">{{ edition.game.canonical_name }}</h3>
             {% if edition.game.min_players or edition.game.max_players %}
             <p class="guide-meta"><i class="fas fa-users" aria-hidden="true"></i>{% if edition.game.min_players and edition.game.max_players and edition.game.min_players != edition.game.max_players %}{{ edition.game.min_players }}-{{ edition.game.max_players }}{% else %}{{ edition.game.max_players|default:edition.game.min_players }}{% endif %}</p>
@@ -195,7 +196,7 @@
     <div class="world-grid">
         {% for work in news_works %}
         <a class="world-card" href="{% url 'feed:detail' work.pk %}">
-            <div class="world-img"><img src="{{ work.hi_image }}" data-fallback="{{ work.image }}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
+            <div class="world-img"><img src="{{ work.hi_image }}" data-fallback="{{ work.image }}" alt="" width="640" height="280" loading="lazy" referrerpolicy="no-referrer"></div>
             <div class="world-body">
                 {% if work.publishdate %}<time class="world-date" datetime="{{ work.publishdate|date:'Y-m-d' }}">{{ work.publishdate|date:"M j, Y" }}</time>{% endif %}
                 <h3>{{ work.title }}</h3>
@@ -203,6 +204,38 @@
             </div>
         </a>
         {% endfor %}
+    </div>
+</section>
+
+<section class="home-faq faq" aria-labelledby="home-faq-title">
+    <div class="guides-head">
+        <div>
+            <h2 id="home-faq-title">{% t "faq.title" %}</h2>
+        </div>
+        <a class="guides-all" href="{% url 'faq' %}">{% t "faq.title" %} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="faq-list">
+        {# 沿用 /faq/ 頁既有的問答翻譯，不另立 key；題目選首頁訪客最常問的 #}
+        <details class="faq-item">
+            <summary>{% t "faq.flowchart.question" %}</summary>
+            <p>{% t "faq.flowchart.answer" %}</p>
+        </details>
+        <details class="faq-item">
+            <summary>{% t "faq.rulesbot.question" %}</summary>
+            <p>{% t "faq.rulesbot.answer" %}</p>
+        </details>
+        <details class="faq-item">
+            <summary>{% t "faq.free.question" %}</summary>
+            <p>{% t "faq.free.answer" %}</p>
+        </details>
+        <details class="faq-item">
+            <summary>{% t "faq.languages.question" %}</summary>
+            <p>{% t "faq.languages.answer" %}</p>
+        </details>
+        <details class="faq-item">
+            <summary>{% t "faq.privacy.question" %}</summary>
+            <p>{% t "faq.privacy.answer" %}</p>
+        </details>
     </div>
 </section>
 
