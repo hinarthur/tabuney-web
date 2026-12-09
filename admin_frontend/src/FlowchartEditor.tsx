@@ -93,6 +93,78 @@ const NODE_TYPE_ICONS: Record<string, string> = {
   text: "T", image: "🖼",
 };
 
+// 對齊／尺寸按鈕的圖示：16×16 SVG，用 currentColor 跟著主題與 disabled 狀態變色。
+// 實線＝對齊基準線，方塊＝被對齊的節點。
+const AlignSvg = ({ children }: { children: React.ReactNode }) => (
+  <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{children}</svg>
+);
+type ArrangeButton = {
+  id: string; title: string; icon: React.ReactNode; gapBefore?: boolean;
+  align?: "left" | "right" | "top" | "bottom" | "vcenter" | "hcenter";
+  size?: "width" | "height";
+  distribute?: "h" | "v";
+};
+const ARRANGE_BUTTONS: ArrangeButton[] = [
+  { id: "left", align: "left", title: "靠左對齊 (Align left)", icon: (
+    <AlignSvg><rect x="1" y="1" width="1.5" height="14" /><rect x="4" y="3" width="10" height="4" rx="0.5" /><rect x="4" y="9" width="6" height="4" rx="0.5" /></AlignSvg>) },
+  { id: "hcenter", align: "hcenter", title: "水平中對齊：各節點的水平中心在同一條垂直線上 (Align horizontal centers)", icon: (
+    <AlignSvg><rect x="7.25" y="1" width="1.5" height="14" /><rect x="3" y="3" width="10" height="4" rx="0.5" /><rect x="5" y="9" width="6" height="4" rx="0.5" /></AlignSvg>) },
+  { id: "right", align: "right", title: "靠右對齊 (Align right)", icon: (
+    <AlignSvg><rect x="13.5" y="1" width="1.5" height="14" /><rect x="2" y="3" width="10" height="4" rx="0.5" /><rect x="6" y="9" width="6" height="4" rx="0.5" /></AlignSvg>) },
+  { id: "top", align: "top", gapBefore: true, title: "靠頂對齊 (Align top)", icon: (
+    <AlignSvg><rect x="1" y="1" width="14" height="1.5" /><rect x="3" y="4" width="4" height="10" rx="0.5" /><rect x="9" y="4" width="4" height="6" rx="0.5" /></AlignSvg>) },
+  { id: "vcenter", align: "vcenter", title: "垂直中對齊：各節點的垂直中心在同一條水平線上 (Align vertical centers)", icon: (
+    <AlignSvg><rect x="1" y="7.25" width="14" height="1.5" /><rect x="3" y="3" width="4" height="10" rx="0.5" /><rect x="9" y="5" width="4" height="6" rx="0.5" /></AlignSvg>) },
+  { id: "bottom", align: "bottom", title: "靠底對齊 (Align bottom)", icon: (
+    <AlignSvg><rect x="1" y="13.5" width="14" height="1.5" /><rect x="3" y="2" width="4" height="10" rx="0.5" /><rect x="9" y="6" width="4" height="6" rx="0.5" /></AlignSvg>) },
+  { id: "dist-h", distribute: "h", gapBefore: true, title: "水平等距：最左與最右的節點不動，中間的節點間距平均 (Distribute horizontally，需選 3 個以上)", icon: (
+    <AlignSvg><rect x="1" y="1" width="1.5" height="14" /><rect x="13.5" y="1" width="1.5" height="14" /><rect x="5.5" y="4" width="2" height="8" rx="0.4" /><rect x="8.5" y="4" width="2" height="8" rx="0.4" /></AlignSvg>) },
+  { id: "dist-v", distribute: "v", title: "垂直等距：最上與最下的節點不動，中間的節點間距平均 (Distribute vertically，需選 3 個以上)", icon: (
+    <AlignSvg><rect x="1" y="1" width="14" height="1.5" /><rect x="1" y="13.5" width="14" height="1.5" /><rect x="4" y="5.5" width="8" height="2" rx="0.4" /><rect x="4" y="8.5" width="8" height="2" rx="0.4" /></AlignSvg>) },
+  { id: "same-w", size: "width", gapBefore: true, title: "寬度一致：全部改成選取節點中最寬的那個 (Same width)", icon: (
+    <AlignSvg><rect x="1" y="2" width="1" height="12" opacity="0.5" /><rect x="14" y="2" width="1" height="12" opacity="0.5" /><rect x="3" y="3" width="10" height="4" rx="0.5" /><rect x="3" y="9" width="10" height="4" rx="0.5" /></AlignSvg>) },
+  { id: "same-h", size: "height", title: "高度一致：全部改成選取節點中最高的那個 (Same height)", icon: (
+    <AlignSvg><rect x="2" y="1" width="12" height="1" opacity="0.5" /><rect x="2" y="14" width="12" height="1" opacity="0.5" /><rect x="3" y="3" width="4" height="10" rx="0.5" /><rect x="9" y="3" width="4" height="10" rx="0.5" /></AlignSvg>) },
+];
+
+// 右側面板的可展開／收合區塊。展開狀態記在 localStorage（讀寫都包 try/catch，
+// 隱私模式或被擋時退回預設值）。pad=false 讓內容自己決定內距（Properties 用）。
+function Section({ id, title, defaultOpen = true, pad = true, children }: {
+  id: string; title: string; defaultOpen?: boolean; pad?: boolean; children: React.ReactNode;
+}) {
+  const key = `fc-editor-section-${id}`;
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? defaultOpen : v === "1";
+    } catch { return defaultOpen; }
+  });
+  const toggle = () => setOpen((v) => {
+    const next = !v;
+    try { localStorage.setItem(key, next ? "1" : "0"); } catch { /* ignore */ }
+    return next;
+  });
+  return (
+    <div style={{ flexShrink: 0 }}>
+      <button
+        type="button" onClick={toggle} aria-expanded={open}
+        style={{
+          width: "100%", textAlign: "left",
+          padding: "7px 12px", fontSize: 12, fontWeight: 600, color: "var(--color-text-main, #333)",
+          background: "var(--color-bg-alt, #f0f0f0)", border: "none", borderBottom: "1px solid var(--fc-node-border, #ddd)",
+          cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center",
+        }}
+      >
+        <span>{title}</span>
+        <span style={{ fontSize: 10, color: "var(--color-text-minor, #888)" }}>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (pad
+        ? <div style={{ padding: "8px 12px", display: "flex", flexDirection: "column", gap: 6, borderBottom: "1px solid var(--fc-node-border, #eee)" }}>{children}</div>
+        : children)}
+    </div>
+  );
+}
+
 function Editor({ config }: { config: Config }) {
   const isReadOnly = config.readOnly ?? false;
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -455,6 +527,75 @@ function Editor({ config }: { config: Config }) {
     setSelectedNodeId(null);
   }
 
+  // ── multi-select: match size / align ────────────────────────────────────────
+  // 尺寸優先取 style（編輯器存的尺寸），其次是 React Flow 量到的實際尺寸。
+  function nodeSize(n: Node): { w: number; h: number } {
+    const w = Number(n.style?.width ?? n.measured?.width ?? n.width ?? 140);
+    const h = Number(n.style?.height ?? n.measured?.height ?? n.height ?? 50);
+    return { w, h };
+  }
+  const multiSelected = nodes.filter((n) => n.selected);
+  const canArrange = multiSelected.length >= 2;
+
+  // 寬／高一致：全部改成選取節點中最大的那個值。
+  function matchSize(dim: "width" | "height") {
+    if (!canArrange) return;
+    saveHistory();
+    const ids = new Set(multiSelected.map((n) => n.id));
+    const target = Math.max(...multiSelected.map((n) => (dim === "width" ? nodeSize(n).w : nodeSize(n).h)));
+    setNodes((nds) => nds.map((n) => (ids.has(n.id)
+      ? { ...n, style: { ...(n.style ?? {}), [dim]: target } }
+      : n)));
+  }
+
+  type AlignKind = "left" | "right" | "top" | "bottom" | "vcenter" | "hcenter";
+  // vcenter＝垂直置中（各節點的垂直中心同一水平線）；hcenter＝水平置中（水平中心同一垂直線）
+  function alignSelected(kind: AlignKind) {
+    if (!canArrange) return;
+    saveHistory();
+    const items = multiSelected.map((n) => ({ n, ...nodeSize(n) }));
+    const minX = Math.min(...items.map((i) => i.n.position.x));
+    const maxR = Math.max(...items.map((i) => i.n.position.x + i.w));
+    const minY = Math.min(...items.map((i) => i.n.position.y));
+    const maxB = Math.max(...items.map((i) => i.n.position.y + i.h));
+    const pos = new Map<string, { x: number; y: number }>();
+    items.forEach(({ n, w, h }) => {
+      let { x, y } = n.position;
+      if (kind === "left") x = minX;
+      else if (kind === "right") x = maxR - w;
+      else if (kind === "top") y = minY;
+      else if (kind === "bottom") y = maxB - h;
+      else if (kind === "vcenter") y = (minY + maxB) / 2 - h / 2;
+      else if (kind === "hcenter") x = (minX + maxR) / 2 - w / 2;
+      pos.set(n.id, { x: Math.round(x), y: Math.round(y) });
+    });
+    setNodes((nds) => nds.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n)));
+  }
+
+  // 等距：依位置排序，最外側兩個不動，中間的節點讓「相鄰邊緣的間距」相等。
+  const canDistribute = multiSelected.length >= 3;
+  function distributeSelected(axis: "h" | "v") {
+    if (!canDistribute) return;
+    saveHistory();
+    const horiz = axis === "h";
+    const items = multiSelected
+      .map((n) => ({ n, ...nodeSize(n) }))
+      .sort((a, b) => (horiz ? a.n.position.x - b.n.position.x : a.n.position.y - b.n.position.y));
+    const size = (i: { w: number; h: number }) => (horiz ? i.w : i.h);
+    const start = horiz ? items[0].n.position.x : items[0].n.position.y;
+    const last = items[items.length - 1];
+    const end = (horiz ? last.n.position.x : last.n.position.y) + size(last);
+    const gap = (end - start - items.reduce((s, i) => s + size(i), 0)) / (items.length - 1);
+    const pos = new Map<string, { x: number; y: number }>();
+    let cursor = start;
+    items.forEach((i) => {
+      const p = horiz ? { x: Math.round(cursor), y: i.n.position.y } : { x: i.n.position.x, y: Math.round(cursor) };
+      pos.set(i.n.id, p);
+      cursor += size(i) + gap;
+    });
+    setNodes((nds) => nds.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n)));
+  }
+
   // ── layers panel helpers ──────────────────────────────────────────────────────
   function swapLayerNodes(i: number, j: number) {
     saveHistory();
@@ -630,81 +771,6 @@ function Editor({ config }: { config: Config }) {
     <LegendRefContext.Provider value={legendCtx}>
       <div ref={containerRef} style={{ height: "100%", display: "flex", flexDirection: "column", color: "var(--fc-editor-text, #333)", background: "var(--fc-editor-bg, #fff)" }}>
 
-        {/* ── Toolbar (edit mode only) ────────────────────────────── */}
-        {!isReadOnly && <div style={{
-          padding: "5px 10px", background: "var(--color-bg-alt, #f8f9fa)", borderBottom: "1px solid var(--fc-node-border, #ddd)",
-          display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5, flexShrink: 0,
-        }}>
-          <span style={{ fontSize: 12, color: "var(--color-text-main, #555)", marginRight: 2 }}>
-            <strong>{config.detail}</strong>
-            {isAdjusted && <span style={{ color: "var(--color-primary, #1677ff)" }}> [adjusted]</span>}
-            {isReadOnly && <span style={{ color: "var(--color-text-disabled, #aaa)", fontStyle: "italic" }}> · read-only</span>}
-          </span>
-
-          {!isReadOnly && (
-            <>
-              <button style={btn(isBusy)} onClick={save} disabled={isBusy}>💾 Save</button>
-              {isAdjusted && <button style={btn(isBusy)} onClick={revert} disabled={isBusy}>↩ Revert</button>}
-              <button style={btn(!canUndo)} onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">↺ Undo</button>
-              <button style={btn(!canRedo)} onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z / Ctrl+Y)">↻ Redo</button>
-
-              <div style={{ width: 1, height: 18, background: "var(--fc-node-border, #ddd)", margin: "0 3px" }} />
-
-              <span style={{ fontSize: 11, color: "var(--color-text-minor, #888)" }}>Add:</span>
-              {ADD_NODE_OPTIONS.map((opt) => (
-                <button key={opt.kind} style={btn()} title={`Add ${opt.label} node`}
-                  onClick={() => addNode(opt.rfType, opt.kind, opt.label)}>
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
-              <button style={btn()} title="Add Legend node" onClick={addLegendNode}>
-                ☰ Legend
-              </button>
-
-              <div style={{ width: 1, height: 18, background: "var(--fc-node-border, #ddd)", margin: "0 3px" }} />
-              <span style={{ fontSize: 11, color: "var(--color-text-minor, #888)" }}>Page:</span>
-              {PAGE_FRAME_OPTIONS.map((pf) => (
-                <button key={pf.label} style={btn()} title={`${pf.label} (${pf.w}×${pf.h} pt)`}
-                  onClick={() => addPageFrame(pf.label, pf.w, pf.h)}>
-                  {pf.short}
-                </button>
-              ))}
-
-              {/* Insert game assets */}
-              {(config.gameName || config.thumbnailUrl || config.logoUrl) && (
-                <>
-                  <div style={{ width: 1, height: 18, background: "var(--fc-node-border, #ddd)", margin: "0 3px" }} />
-                  <span style={{ fontSize: 11, color: "var(--color-text-minor, #888)" }}>Insert:</span>
-                  {config.gameName && (
-                    <button style={btn()} title={config.gameName}
-                      onClick={() => addTextNode(config.gameName!, 24)}>
-                      📝 Edition name
-                    </button>
-                  )}
-                  {config.thumbnailUrl && (
-                    <button style={btn()}
-                      onClick={() => addImageNode(config.thumbnailUrl!, "", 120, 120)}>
-                      🖼 Cover
-                    </button>
-                  )}
-                  {config.logoUrl && (
-                    <button style={btn()}
-                      onClick={() => addImageNode(config.logoUrl!, "", 80, 80)}>
-                      🔷 Logo
-                    </button>
-                  )}
-                </>
-              )}
-
-              {status !== "idle" && (
-                <span style={{ fontSize: 11, color: status === "error" ? "var(--fc-edge-no, #ff4d4f)" : status === "saved" ? "var(--fc-edge-yes, #52c41a)" : "var(--color-text-minor, #888)", marginLeft: 4 }}>
-                  {isBusy ? "Saving…" : statusMsg}
-                </span>
-              )}
-            </>
-          )}
-        </div>}
-
         {/* Help hint */}
         {!isReadOnly && (
           <div style={{ fontSize: 10, color: "var(--color-text-disabled, #aaa)", padding: "2px 10px", background: "var(--color-bg-alt, #fafafa)", borderBottom: "1px solid var(--fc-node-border, #eee)", flexShrink: 0 }}>
@@ -759,13 +825,105 @@ function Editor({ config }: { config: Config }) {
           {/* ── Right Panel (always shown in edit mode) ───────────── */}
           {!isReadOnly && (
             <div style={{
-              width: 236, flexShrink: 0, borderLeft: "1px solid var(--fc-node-border, #ddd)",
+              width: 268, flexShrink: 0, borderLeft: "1px solid var(--fc-node-border, #ddd)",
               background: "var(--color-bg-alt, #fafafa)", overflowY: "auto",
               display: "flex", flexDirection: "column",
               fontSize: 12, color: "var(--color-text-main, #333)",
             }}>
 
+              {/* ── FILE ─────────────────────────────────────────── */}
+              <Section id="file" title="File">
+                <div style={{ fontSize: 12, color: "var(--color-text-main, #555)" }}>
+                  <strong>{config.detail}</strong>
+                  {isAdjusted && <span style={{ color: "var(--color-primary, #1677ff)" }}> [adjusted]</span>}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  <button style={btn(isBusy)} onClick={save} disabled={isBusy}>💾 Save</button>
+                  {isAdjusted && <button style={btn(isBusy)} onClick={revert} disabled={isBusy}>↩ Revert</button>}
+                  <button style={btn(!canUndo)} onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">↺ Undo</button>
+                  <button style={btn(!canRedo)} onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z / Ctrl+Y)">↻ Redo</button>
+                </div>
+                {status !== "idle" && (
+                  <span style={{ fontSize: 11, color: status === "error" ? "var(--fc-edge-no, #ff4d4f)" : status === "saved" ? "var(--fc-edge-yes, #52c41a)" : "var(--color-text-minor, #888)" }}>
+                    {isBusy ? "Saving…" : statusMsg}
+                  </span>
+                )}
+              </Section>
+
+              {/* ── ADD ──────────────────────────────────────────── */}
+              <Section id="add" title="Add node">
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {ADD_NODE_OPTIONS.map((opt) => (
+                    <button key={opt.kind} style={btn()} title={`Add ${opt.label} node`}
+                      onClick={() => addNode(opt.rfType, opt.kind, opt.label)}>
+                      {opt.icon} {opt.label}
+                    </button>
+                  ))}
+                  <button style={btn()} title="Add Legend node" onClick={addLegendNode}>
+                    ☰ Legend
+                  </button>
+                </div>
+              </Section>
+
+              {/* ── PAGE FRAMES ──────────────────────────────────── */}
+              <Section id="page" title="Page frames" defaultOpen={false}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {PAGE_FRAME_OPTIONS.map((pf) => (
+                    <button key={pf.label} style={btn()} title={`${pf.label} (${pf.w}×${pf.h} pt)`}
+                      onClick={() => addPageFrame(pf.label, pf.w, pf.h)}>
+                      {pf.short}
+                    </button>
+                  ))}
+                </div>
+              </Section>
+
+              {/* ── INSERT (game assets) ─────────────────────────── */}
+              {(config.gameName || config.thumbnailUrl || config.logoUrl) && (
+                <Section id="insert" title="Insert" defaultOpen={false}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                    {config.gameName && (
+                      <button style={btn()} title={config.gameName}
+                        onClick={() => addTextNode(config.gameName!, 24)}>
+                        📝 Edition name
+                      </button>
+                    )}
+                    {config.thumbnailUrl && (
+                      <button style={btn()}
+                        onClick={() => addImageNode(config.thumbnailUrl!, "", 120, 120)}>
+                        🖼 Cover
+                      </button>
+                    )}
+                    {config.logoUrl && (
+                      <button style={btn()}
+                        onClick={() => addImageNode(config.logoUrl!, "", 80, 80)}>
+                        🔷 Logo
+                      </button>
+                    )}
+                  </div>
+                </Section>
+              )}
+
+              {/* ── ALIGN & SIZE (multi-select) ──────────────────── */}
+              <Section id="arrange" title={canArrange ? `Align & size (${multiSelected.length} selected)` : "Align & size"}>
+                {!canArrange && (
+                  <div style={{ fontSize: 10, color: "var(--color-text-disabled, #aaa)", lineHeight: 1.4 }}>
+                    Select 2+ nodes (Ctrl/⌘-click, or Shift-drag a box).
+                  </div>
+                )}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {ARRANGE_BUTTONS.map((b) => (
+                    <button key={b.id} type="button"
+                      style={btn(b.distribute ? !canDistribute : !canArrange, { padding: "4px 6px", lineHeight: 0, ...(b.gapBefore ? { marginLeft: 8 } : {}) })}
+                      disabled={b.distribute ? !canDistribute : !canArrange} title={b.title} aria-label={b.title}
+                      onClick={() => (b.distribute ? distributeSelected(b.distribute) : b.size ? matchSize(b.size) : alignSelected(b.align!))}>
+                      {b.icon}
+                    </button>
+                  ))}
+                </div>
+              </Section>
+
               {/* ── PROPERTIES section ───────────────────────────── */}
+              <Section id="props" title="Properties" pad={false}>
               <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10, borderBottom: "1px solid var(--fc-node-border, #eee)" }}>
 
                 {/* NODE PANEL */}
@@ -1180,6 +1338,7 @@ function Editor({ config }: { config: Config }) {
                   </div>
                 )}
               </div>
+              </Section>
 
               {/* ── LAYERS section ───────────────────────────────── */}
               <div style={{ flexShrink: 0 }}>
