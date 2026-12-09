@@ -29,6 +29,10 @@
 {% if problems %}
   <ul style="color:#cf1322;">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
 {% endif %}
+{% if not same_as_live and not problems %}
+  {# form= 讓這顆按鈕送出頁面下方的審核表單（含 expected_hash 與審核意見） #}
+  <p><button type="submit" form="review-decision-form" name="decision" value="approve" class="button default">✅ 核准並發布</button></p>
+{% endif %}
 
 <div class="module">
   <h2>欄位{% if has_live %}（左：目前公開版，右：草稿；有改動的列以底色標示）{% else %}（首次發布）{% endif %}</h2>
@@ -61,7 +65,7 @@
 
 <div class="module" style="margin-top:16px;">
   <h2>審核決定</h2>
-  <form method="post" style="padding:8px 12px;">
+  <form id="review-decision-form" method="post" style="padding:8px 12px;">
     {% csrf_token %}
     <input type="hidden" name="expected_hash" value="{{ original.content_hash }}">
     <p><textarea name="comment" rows="3" style="width:100%;" placeholder="審核意見（選填）"></textarea></p>

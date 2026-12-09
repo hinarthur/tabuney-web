@@ -179,8 +179,26 @@ class EventReviewTests(TestCase):
             reverse("admin:events_event_review", args=[self.event.pk]),
             {"decision": "approve", "expected_hash": self.event.content_hash},
         )
-        self.assertEqual(resp.status_code, 302)
+        self.assertRedirects(resp, reverse("admin:events_event_changelist"), fetch_redirect_response=False)
         self.assertTrue(EventPublication.objects.get(pk=self.event.pk).is_live)
+
+    def test_admin_list_defaults_to_pending(self):
+        other = Event.objects.create(event_type="other", title="Draft Only", start_date=dt.date(2027, 9, 1))
+        er.refresh_content_hash(other)
+        er.submit(self.event, self.staff)
+        self.client.force_login(self.admin)
+        base = reverse("admin:events_event_changelist")
+
+        resp = self.client.get(base + "?q=Cup")
+        self.assertRedirects(resp, base + "?q=Cup&review=pending", fetch_redirect_response=False)
+
+        resp = self.client.get(base + "?review=pending")
+        self.assertContains(resp, "Design Cup")
+        self.assertNotContains(resp, "Draft Only")
+
+        resp = self.client.get(base + "?review=all")
+        self.assertContains(resp, "Design Cup")
+        self.assertContains(resp, "Draft Only")
 
     def test_admin_staff_cannot_open_review_page(self):
         self.client.force_login(self.staff)

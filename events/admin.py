@@ -50,12 +50,29 @@ class EventReviewStatusFilter(admin.SimpleListFilter):
     title = "審核狀態"
     parameter_name = "review"
 
+    ALL = "all"
+
     def lookups(self, request, model_admin):
         return list(er.STATE_LABELS.items())
 
+    def choices(self, changelist):
+        # 預設是「待審」（見 EventAdmin.changelist_view），所以「全部」要有自己的值：
+        # Django 內建的「All」是移除參數，移除後會又被導回待審。
+        yield {
+            "selected": self.value() == self.ALL,
+            "query_string": changelist.get_query_string({self.parameter_name: self.ALL}),
+            "display": "全部",
+        }
+        for lookup, title in self.lookup_choices:
+            yield {
+                "selected": self.value() == str(lookup),
+                "query_string": changelist.get_query_string({self.parameter_name: lookup}),
+                "display": title,
+            }
+
     def queryset(self, request, queryset):
         value = self.value()
-        if not value:
+        if not value or value == self.ALL:
             return queryset
         return er.filter_by_state(queryset, value)
 
@@ -72,6 +89,16 @@ class EventAdmin(admin.ModelAdmin):
     readonly_fields = ("content_edited_by", "content_edited_at")
     inlines = [EventMilestoneInline, EventTranslationInline, EventGameInline, EventEntityInline]
     actions = ("unpublish_selected",)
+
+    def changelist_view(self, request, extra_context=None):
+        # 列表預設只顯示待審；其他狀態用側欄篩選，「全部」是 ?review=all。
+        # 只在 GET 且完全沒帶 review 時導向，保留其他查詢參數（搜尋、日期分組…）。
+        if (request.method == "GET" and "review" not in request.GET
+                and "_popup" not in request.GET and "_to_field" not in request.GET):
+            params = request.GET.copy()
+            params["review"] = er.State.PENDING
+            return redirect(f"{request.path}?{params.urlencode()}")
+        return super().changelist_view(request, extra_context)
 
     def get_queryset(self, request):
         return er.annotate_review_state(super().get_queryset(request))
@@ -188,7 +215,9 @@ class EventAdmin(admin.ModelAdmin):
             try:
                 if decision == "approve":
                     er.approve(event, request.user, expected, comment)
-                    self.message_user(request, "✅ 已核准並發布，公開頁改為顯示這一版。", level=messages.SUCCESS)
+                    self.message_user(request, f"✅ 已核准並發布「{event.title}」，公開頁改為顯示這一版。", level=messages.SUCCESS)
+                    # 核准後回列表，方便接著審下一筆
+                    return redirect(reverse("admin:events_event_changelist"))
                 elif decision == "reject":
                     er.reject(event, request.user, expected, comment)
                     self.message_user(request, "已退回。", level=messages.SUCCESS)
