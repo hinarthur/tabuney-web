@@ -1,0 +1,102 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:events_event_changelist' %}">Events</a>
+  &rsaquo; <a href="{% url 'admin:events_event_change' original.pk %}">{{ original }}</a>
+  &rsaquo; 審核
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+
+<p>
+  <strong>目前狀態：{{ state_label }}</strong>
+  最後編輯：{{ original.content_edited_by.get_username|default:"—" }}
+  {% if original.content_edited_at %}（{{ original.content_edited_at|date:"Y-m-d H:i" }}）{% endif %}
+  {% if publication and publication.is_live %}
+    　公開版：{{ publication.approved_by_name|default:"—" }} 於 {{ publication.approved_at|date:"Y-m-d H:i" }} 核准
+  {% endif %}
+</p>
+
+{% if same_as_live %}
+  <p style="color:#389e0d;">草稿與公開版完全相同，沒有需要核准的修改。</p>
+{% endif %}
+{% if problems %}
+  <ul style="color:#cf1322;">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="module">
+  <h2>欄位{% if has_live %}（左：目前公開版，右：草稿；有改動的列以底色標示）{% else %}（首次發布）{% endif %}</h2>
+  <table style="width:100%; font-size:12px;">
+    <tr><th style="width:12%;">欄位</th>{% if has_live %}<th style="width:44%;">公開版</th>{% endif %}<th>草稿（核准後上線）</th></tr>
+    {% for label, old, new, changed in diff.fields %}
+    {% if has_live or new %}
+    <tr{% if changed %} style="background: rgba(250, 173, 20, .18);"{% endif %}>
+      <td style="white-space:nowrap;">{{ label }}</td>
+      {% if has_live %}<td style="white-space:pre-wrap;">{{ old|default:"—" }}</td>{% endif %}
+      <td style="white-space:pre-wrap;">{{ new|default:"—" }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</div>
+
+{% for label, added, removed, unchanged in diff.sections %}
+{% if added or removed or unchanged %}
+<div class="module" style="margin-top:16px;">
+  <h2>{{ label }}</h2>
+  <table style="width:100%; font-size:12px;">
+    {% for t in removed %}<tr><td style="color:#cf1322; white-space:nowrap; width:1%;">－ 刪除</td><td style="color:#cf1322;">{{ t }}</td></tr>{% endfor %}
+    {% for t in added %}<tr><td style="color:#389e0d; white-space:nowrap; width:1%;">＋ {% if has_live %}新增{% else %}　　{% endif %}</td><td style="color:#389e0d;">{{ t }}</td></tr>{% endfor %}
+    {% for t in unchanged %}<tr><td style="color:#888; white-space:nowrap; width:1%;">　不變</td><td>{{ t }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endfor %}
+
+<div class="module" style="margin-top:16px;">
+  <h2>審核決定</h2>
+  <form method="post" style="padding:8px 12px;">
+    {% csrf_token %}
+    <input type="hidden" name="expected_hash" value="{{ original.content_hash }}">
+    <p><textarea name="comment" rows="3" style="width:100%;" placeholder="審核意見（選填）"></textarea></p>
+    <p style="display:flex; gap:8px;">
+      {% if not same_as_live %}
+        {% if not problems %}
+        <button type="submit" name="decision" value="approve" class="button default">✅ 核准並發布</button>
+        {% endif %}
+        <button type="submit" name="decision" value="reject" class="button">↩ 退回</button>
+      {% endif %}
+      {% if has_live %}
+        <button type="submit" name="decision" value="unpublish" class="button"
+                onclick="return confirm('確定要下架？公開頁將不再顯示這筆活動。');">🚫 下架</button>
+      {% endif %}
+    </p>
+  </form>
+</div>
+
+<div class="module" style="margin-top:16px;">
+  <h2>審核歷史</h2>
+  {% if reviews %}
+  <table style="width:100%; font-size:12px;">
+    <tr><th>時間</th><th>動作</th><th>操作者</th><th>當時最後編輯者</th><th>意見</th></tr>
+    {% for r in reviews %}
+    <tr>
+      <td style="white-space:nowrap;">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+      <td style="white-space:nowrap;">{{ r.get_action_display }}</td>
+      <td>{{ r.actor.get_username|default:"—" }}</td>
+      <td>{{ r.last_editor.get_username|default:"未知" }}</td>
+      <td>{{ r.comment }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p style="padding:8px 12px;">尚無紀錄。</p>
+  {% endif %}
+</div>
+{% endblock %}

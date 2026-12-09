@@ -434,6 +434,22 @@
 </div>
 
 <div class="module">
+    <h2>Events</h2>
+    <table>
+        <tbody>
+            <tr>
+                <th title="已送審、等待 super admin 核准的活動">待審</th>
+                <th title="已發布、但草稿有尚未核准的修改">已發布・有修改</th>
+            </tr>
+            <tr>
+                <td><a id="event-pending-review-count" href="{% url 'admin:events_event_changelist' %}?review=pending"></a></td>
+                <td><a id="event-live-with-changes-count" href="{% url 'admin:events_event_changelist' %}?review=live_with_changes"></a></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="module">
     <h2>Rulesbot 使用數據（近 30 天）</h2>
     <p id="rulesbot-summary">載入中…</p>
     <p style="color:#666;font-size:0.9em;">
@@ -2013,6 +2029,8 @@
             document.getElementById('rulebook-flowchart-translated-count').innerText =
                 (data['rulebook_flowchart_initial_count'] ?? '-') + ' | ' + (data['rulebook_flowchart_variant_count'] ?? '-') + ' | ' + (data['rulebook_flowchart_quick_count'] ?? '-');
             document.getElementById('rulebook-flowchart-pending-review-count').innerText = data['rulebook_flowchart_pending_review_count'] ?? '-';
+            document.getElementById('event-pending-review-count').innerText = data['event_pending_review_count'] ?? '-';
+            document.getElementById('event-live-with-changes-count').innerText = data['event_live_with_changes_count'] ?? '-';
             document.getElementById('rulebook-script-published-count').innerText = data['rulebook_script_published_count'] ?? '-';
             document.getElementById('game-platvm-non-zero-count').innerText = data['game_platvm_non_zero_count'];
             var brokenEl = document.getElementById('rulebook-source-broken-count');

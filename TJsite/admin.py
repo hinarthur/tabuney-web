@@ -304,6 +304,12 @@ class AdminStatsView(APIView):
         # 待審的判準見 game.flowchart_review.pending_review_queryset（與審核狀態篩選一致）
         from game.flowchart_review import pending_review_queryset
         data['rulebook_flowchart_pending_review_count'] = pending_review_queryset().count()
+        # 活動審核：判準見 events.review.filter_by_state（與列表的審核狀態篩選一致）。
+        # 數字依 Event.content_hash；子表繞過 admin 修改時要到打開該筆才會重算。
+        from events.models import Event
+        from events.review import State as EventState, filter_by_state
+        data['event_pending_review_count'] = filter_by_state(Event.objects.all(), EventState.PENDING).count()
+        data['event_live_with_changes_count'] = filter_by_state(Event.objects.all(), EventState.LIVE_WITH_CHANGES).count()
         # ── 待辦色塊：製作流程的各關卡積壓 ──
         # 待搜／待寫入：Edition import queue 的兩個「等人動手」狀態
         from game.models import EditionImportQueue

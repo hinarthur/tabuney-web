@@ -1,0 +1,271 @@
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseNotAllowed
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils import timezone
+
+from . import review as er
+from .models import (
+    Event, EventBookmark, EventEntity, EventGame, EventMilestone,
+    EventMilestonePublication, EventPublication, EventReview, EventSeries,
+    EventTranslation,
+)
+
+
+@admin.register(EventSeries)
+class EventSeriesAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "organizer")
+    search_fields = ("name",)
+    prepopulated_fields = {"slug": ("name",)}
+    autocomplete_fields = ("organizer",)
+
+
+class EventMilestoneInline(admin.TabularInline):
+    model = EventMilestone
+    extra = 0
+    fields = ("milestone_type", "label", "date", "time", "date_precision", "region", "sort_order")
+
+
+class EventTranslationInline(admin.TabularInline):
+    model = EventTranslation
+    extra = 0
+
+
+class EventGameInline(admin.TabularInline):
+    model = EventGame
+    extra = 0
+    autocomplete_fields = ("game", "edition")
+
+
+class EventEntityInline(admin.TabularInline):
+    model = EventEntity
+    extra = 0
+    autocomplete_fields = ("entity",)
+
+
+class EventReviewStatusFilter(admin.SimpleListFilter):
+    """審核狀態篩選。判準見 events.review.filter_by_state（與 review_state() 一致）。"""
+    title = "審核狀態"
+    parameter_name = "review"
+
+    def lookups(self, request, model_admin):
+        return list(er.STATE_LABELS.items())
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return er.filter_by_state(queryset, value)
+
+
+@admin.register(Event)
+class EventAdmin(admin.ModelAdmin):
+    change_form_template = "admin/events/event/change_form.html"
+    list_display = ("title", "event_type", "start_date", "end_date", "date_precision",
+                    "schedule_status", "country_code", "importance", "review_status")
+    list_filter = (EventReviewStatusFilter, "event_type", "schedule_status", "date_precision", "is_online")
+    search_fields = ("title", "city", "venue", "slug")
+    date_hierarchy = "start_date"
+    autocomplete_fields = ("series",)
+    readonly_fields = ("content_edited_by", "content_edited_at")
+    inlines = [EventMilestoneInline, EventTranslationInline, EventGameInline, EventEntityInline]
+    actions = ("unpublish_selected",)
+
+    def get_queryset(self, request):
+        return er.annotate_review_state(super().get_queryset(request))
+
+    @admin.display(description="審核狀態")
+    def review_status(self, obj):
+        # 用 get_queryset 的 annotate 值算，避免列表每列多兩次查詢
+        if obj._pub_live and obj._pub_hash == obj.content_hash:
+            return er.STATE_LABELS[er.State.LIVE]
+        if obj._latest_hash == obj.content_hash:
+            if obj._latest_action == EventReview.Action.SUBMITTED:
+                return er.STATE_LABELS[er.State.PENDING]
+            if obj._latest_action == EventReview.Action.REJECTED:
+                return er.STATE_LABELS[er.State.REJECTED]
+        if obj._pub_live:
+            return er.STATE_LABELS[er.State.LIVE_WITH_CHANGES]
+        return er.STATE_LABELS[er.State.DRAFT]
+
+    def save_model(self, request, obj, form, change):
+        obj.content_edited_by = request.user
+        obj.content_edited_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # inline 也存完了才算得出完整快照的雜湊
+        er.refresh_content_hash(form.instance)
+
+    # ── 審核 ──
+
+    # 刻意沒有「批次核准」：核准一定要進審核頁看過內容與差異。
+    def has_review_permission(self, request):
+        return er.can_review(request.user)
+
+    @admin.action(description="🚫 下架（公開頁不再顯示，需審核權限）", permissions=["review"])
+    def unpublish_selected(self, request, queryset):
+        done = skipped = 0
+        for event in queryset:
+            try:
+                er.unpublish(event, request.user)
+                done += 1
+            except er.ReviewError:
+                skipped += 1
+        self.message_user(
+            request, f"已下架 {done} 筆，略過 {skipped} 筆（本來就沒有公開）。",
+            level=messages.SUCCESS if done else messages.WARNING,
+        )
+
+    def get_urls(self):
+        custom = [
+            path("<path:object_id>/review/", self.admin_site.admin_view(self.review_view),
+                 name="events_event_review"),
+            path("<path:object_id>/submit-review/", self.admin_site.admin_view(self.submit_review_view),
+                 name="events_event_submit_review"),
+            path("<path:object_id>/withdraw-review/", self.admin_site.admin_view(self.withdraw_review_view),
+                 name="events_event_withdraw_review"),
+        ]
+        return custom + super().get_urls()
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        extra_context = extra_context or {}
+        event = self.get_object(request, object_id)
+        if event is not None:
+            er.refresh_content_hash(event)
+            pub = er.get_publication(event)
+            state = er.review_state(event, pub=pub)
+            extra_context.update({
+                "review_state_label": er.STATE_LABELS[state],
+                "review_publication": pub if pub and pub.is_live else None,
+                "review_can_review": er.can_review(request.user),
+                "review_can_submit": er.can_edit(request.user) and state in (
+                    er.State.DRAFT, er.State.REJECTED, er.State.LIVE_WITH_CHANGES),
+                "review_can_withdraw": er.can_edit(request.user) and state == er.State.PENDING,
+                "review_recent": event.reviews.select_related("actor", "last_editor")[:5],
+            })
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def _post_action(self, request, object_id, fn, ok_msg):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        if not er.can_edit(request.user):
+            raise PermissionDenied
+        event = self.get_object(request, object_id)
+        if event is None:
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+        try:
+            fn(event, request.user, comment=request.POST.get("comment", "").strip())
+            self.message_user(request, ok_msg, level=messages.SUCCESS)
+        except er.ReviewError as e:
+            self.message_user(request, str(e), level=messages.WARNING)
+        return redirect(reverse("admin:events_event_change", args=[event.pk]))
+
+    def submit_review_view(self, request, object_id):
+        return self._post_action(request, object_id, er.submit, "已送審，等待審核。")
+
+    def withdraw_review_view(self, request, object_id):
+        return self._post_action(request, object_id, er.withdraw, "已收回送審，可以繼續編輯。")
+
+    def review_view(self, request, object_id):
+        """
+        審核頁：草稿與公開版逐欄並排、子表新增／刪除、發布前檢查、審核歷史。
+        核准／退回都帶 expected_hash：看到的版本若在送出前被改過就拒絕。
+        """
+        if not er.can_review(request.user):
+            raise PermissionDenied
+        event = self.get_object(request, object_id)
+        if event is None:
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+
+        if request.method == "POST":
+            decision = request.POST.get("decision")
+            expected = request.POST.get("expected_hash", "")
+            comment = request.POST.get("comment", "").strip()
+            try:
+                if decision == "approve":
+                    er.approve(event, request.user, expected, comment)
+                    self.message_user(request, "✅ 已核准並發布，公開頁改為顯示這一版。", level=messages.SUCCESS)
+                elif decision == "reject":
+                    er.reject(event, request.user, expected, comment)
+                    self.message_user(request, "已退回。", level=messages.SUCCESS)
+                elif decision == "unpublish":
+                    er.unpublish(event, request.user, comment)
+                    self.message_user(request, "已下架。", level=messages.SUCCESS)
+                else:
+                    self.message_user(request, "未知的操作。", level=messages.ERROR)
+                    return redirect(reverse("admin:events_event_review", args=[event.pk]))
+                return redirect(reverse("admin:events_event_change", args=[event.pk]))
+            except er.ReviewError as e:
+                self.message_user(request, str(e), level=messages.ERROR)
+                return redirect(reverse("admin:events_event_review", args=[event.pk]))
+
+        er.refresh_content_hash(event)
+        pub = er.get_publication(event)
+        live = pub.content if pub and pub.is_live else None
+        draft = er.build_snapshot(event)
+        state = er.review_state(event, pub=pub)
+        return TemplateResponse(
+            request,
+            "admin/events/event/review.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": f"審核活動：{event.title}",
+                "opts": self.opts,
+                "original": event,
+                "state_label": er.STATE_LABELS[state],
+                "publication": pub,
+                "has_live": live is not None,
+                "same_as_live": state == er.State.LIVE,
+                "diff": er.snapshot_diff(live, draft),
+                "problems": er.validate_for_publish(event),
+                "reviews": event.reviews.select_related("actor", "last_editor")[:20],
+            },
+        )
+
+
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    """發布表與審核紀錄只由 events/review.py 寫入，admin 只能看。"""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EventReview)
+class EventReviewAdmin(_ReadOnlyAdmin):
+    list_display = ("event", "action", "actor", "last_editor", "comment", "created_at")
+    list_filter = ("action",)
+
+
+class EventMilestonePublicationInline(admin.TabularInline):
+    model = EventMilestonePublication
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EventPublication)
+class EventPublicationAdmin(_ReadOnlyAdmin):
+    list_display = ("__str__", "event_type", "start_date", "is_live", "approved_by_name", "approved_at")
+    list_filter = ("is_live", "event_type")
+    inlines = [EventMilestonePublicationInline]
+
+
+@admin.register(EventBookmark)
+class EventBookmarkAdmin(admin.ModelAdmin):
+    list_display = ("member", "publication", "remind_days_before", "created_at")
+    raw_id_fields = ("member", "publication")

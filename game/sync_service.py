@@ -37,12 +37,15 @@ SYNC_LAYERS = [
         ("translation", "Region"),
         ("commerce", "Currency"),
         ("ad", "Artwork"),
+        # 活動月曆只送發布快照；草稿表與 EventReview 只在本機（未審內容不外流）
+        ("events", "EventPublication"),
     ],
     # Layer 1
     [
         ("game", "Entity"),
         ("ad", "Affiliate"),
         ("ad", "CallToAction"),
+        ("events", "EventMilestonePublication"),
     ],
     # Layer 2
     [

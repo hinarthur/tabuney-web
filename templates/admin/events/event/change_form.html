@@ -1,0 +1,50 @@
+{% extends "admin/change_form.html" %}
+
+{% block content %}
+{% if original %}
+{# 審核區要放在 block.super 之前：block.super 裡是整個 change form 的 <form>，表單不能巢狀 #}
+<div class="module" style="margin-bottom: 16px; padding: 10px 14px; border: 1px solid #ddd; border-radius: 4px;">
+  <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+    <strong>審核狀態：{{ review_state_label }}</strong>
+    {% if review_publication %}
+      <span style="color: #666;">公開版由 {{ review_publication.approved_by_name|default:"—" }} 於 {{ review_publication.approved_at|date:"Y-m-d H:i" }} 核准</span>
+    {% else %}
+      <span style="color: #666;">目前沒有公開版</span>
+    {% endif %}
+    <span style="color: #666;">最後編輯：{{ original.content_edited_by.get_username|default:"—" }}{% if original.content_edited_at %}（{{ original.content_edited_at|date:"Y-m-d H:i" }}）{% endif %}</span>
+    {% if review_can_review %}
+      <a class="button" href="{% url 'admin:events_event_review' original.pk %}">前往審核</a>
+    {% endif %}
+  </div>
+  {% if review_can_submit %}
+  <form method="post" action="{% url 'admin:events_event_submit_review' original.pk %}" style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
+    {% csrf_token %}
+    <input type="text" name="comment" placeholder="給審核者的說明（選填）" style="width: 360px;">
+    <input type="submit" value="送審" class="default" style="float: none; margin: 0;">
+    <span style="color: #888; font-size: 11px;">送審的是已存檔的內容，下方表單有改動請先按「儲存」。送審後再修改需要重新送審。</span>
+  </form>
+  {% endif %}
+  {% if review_can_withdraw %}
+  <form method="post" action="{% url 'admin:events_event_withdraw_review' original.pk %}" style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
+    {% csrf_token %}
+    <input type="submit" value="收回送審" style="float: none; margin: 0;">
+    <span style="color: #888; font-size: 11px;">已送審、尚未審核。收回後回到草稿，可繼續編輯再重新送審。</span>
+  </form>
+  {% endif %}
+  {% if review_recent %}
+  <table style="margin-top: 8px; font-size: 12px; width: 100%;">
+    {% for r in review_recent %}
+    <tr>
+      <td style="white-space: nowrap; color: #888;">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+      <td style="white-space: nowrap;">{{ r.get_action_display }}</td>
+      <td style="white-space: nowrap;">{{ r.actor.get_username|default:"—" }}</td>
+      <td style="white-space: nowrap; color: #888;">編輯者：{{ r.last_editor.get_username|default:"未知" }}</td>
+      <td>{{ r.comment }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

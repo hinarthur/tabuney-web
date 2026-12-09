@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     'tablejourney.apps.TablejourneyConfig',
     'messaging.apps.MessagingConfig',
     'feedback.apps.FeedbackConfig',
+    'events.apps.EventsConfig',
     'django_q',
     
     # system
