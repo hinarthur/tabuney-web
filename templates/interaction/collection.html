@@ -47,7 +47,7 @@
                 {% endif %}
                 <div class="edition-thumbnail">
                     {% if interaction.edition.thumbnail %}
-                    <img src="{{ interaction.edition.thumbnail.url }}" alt="{{ interaction.edition.name }}" loading="lazy">
+                    <img src="{{ interaction.edition.thumbnail.url }}" alt="{{ interaction.edition.name }}"{% if forloop.counter0 < 4 %}{% if forloop.first %} fetchpriority="high"{% endif %}{% else %} loading="lazy"{% endif %}>
                     {% else %}
                     <i class="fas fa-image placeholder-icon"></i>
                     {% endif %}

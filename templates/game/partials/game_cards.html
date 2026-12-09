@@ -18,7 +18,12 @@
     <div class="game-thumbnail">
         <a href="{{ edition.get_absolute_url }}info/">
             {% if edition.thumbnail %}
+                {# 首次渲染的前 4 張在首屏：不可 lazy（拖慢 LCP），第一張加 fetchpriority；無限捲動追加的頁面維持 lazy #}
+                {% if first_page and forloop.counter0 < 4 %}
+                <img src="{{ edition.thumbnail.url }}" alt="{{ edition.name }}"{% if forloop.first %} fetchpriority="high"{% endif %}>
+                {% else %}
                 <img src="{{ edition.thumbnail.url }}" alt="{{ edition.name }}" loading="lazy">
+                {% endif %}
             {% else %}
                 <i class="fas fa-image placeholder-icon"></i>
             {% endif %}

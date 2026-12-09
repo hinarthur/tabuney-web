@@ -71,7 +71,7 @@
                  data-has-next="{{ has_next|yesno:'true,false' }}"
                  data-next-page="2"
                  data-seed="{{ browse_seed|default:'' }}">
-                {% include "game/partials/game_cards.html" %}
+                {% include "game/partials/game_cards.html" with first_page=1 %}
                 <div id="scroll-sentinel"></div>
             </div>
             <div id="load-more-spinner">
