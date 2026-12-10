@@ -298,8 +298,10 @@ def validate_for_publish(event) -> list:
         problems.append("沒有 slug。")
     elif EventPublication.objects.filter(slug=event.slug).exclude(pk=event.pk).exists():
         problems.append(f"slug「{event.slug}」已被另一筆活動的公開版使用，請改 slug 或先重新核准那一筆。")
-    if event.end_date and event.end_date < event.start_date:
+    if event.start_date and event.end_date and event.end_date < event.start_date:
         problems.append("結束日早於開始日。")
+    if not event.start_date and not event.end_date and not event.milestones.exists():
+        problems.append("沒有開始日、結束日，也沒有任何子日期：月曆上不會出現在任何一天。請至少填一個日期。")
     for link in event.game_links.all():
         if not link.game_id and not link.edition_id:
             problems.append("有一筆相關遊戲沒有指定遊戲或版本。")

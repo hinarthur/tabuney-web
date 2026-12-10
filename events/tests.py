@@ -200,6 +200,82 @@ class EventReviewTests(TestCase):
         self.assertContains(resp, "Design Cup")
         self.assertContains(resp, "Draft Only")
 
+    def _batch_approve(self, user, *events):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse("admin:events_event_changelist"),
+            {"action": "approve_selected", "_selected_action": [str(e.pk) for e in events]},
+            follow=True,
+        )
+
+    def test_batch_approve_only_pending_and_only_submitted_version(self):
+        draft = Event.objects.create(event_type="other", title="Never Submitted", start_date=dt.date(2027, 9, 1))
+        stale = Event.objects.create(event_type="other", title="Edited After Submit", start_date=dt.date(2027, 10, 1))
+        er.refresh_content_hash(draft)
+        er.refresh_content_hash(stale)
+        er.submit(self.event, self.staff)
+        er.submit(stale, self.staff)
+        Event.objects.filter(pk=stale.pk).update(title="Edited After Submit v2")
+
+        resp = self._batch_approve(self.admin, self.event, draft, stale)
+        self.assertContains(resp, "已核准並發布 1 筆")
+        self.assertTrue(EventPublication.objects.get(pk=self.event.pk).is_live)
+        self.assertFalse(EventPublication.objects.filter(pk=draft.pk).exists())
+        self.assertFalse(EventPublication.objects.filter(pk=stale.pk).exists())
+
+    def test_batch_approve_action_hidden_from_staff(self):
+        er.submit(self.event, self.staff)
+        self.client.force_login(self.staff)
+        resp = self.client.get(reverse("admin:events_event_changelist") + "?review=all")
+        self.assertNotContains(resp, "approve_selected")
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("admin:events_event_changelist") + "?review=all")
+        self.assertContains(resp, "approve_selected")
+
+    def test_batch_approve_refused_for_staff(self):
+        er.submit(self.event, self.staff)
+        self._batch_approve(self.staff, self.event)
+        self.assertFalse(EventPublication.objects.exists())
+
+    # ── 沒有開始日（比賽常查不到徵件開始日） ──
+
+    def test_event_without_start_date_publishes_via_milestones(self):
+        e = Event.objects.create(event_type="design_contest", title="Mystery Contest")
+        EventMilestone.objects.create(event=e, milestone_type="submission_deadline", date=dt.date(2027, 8, 31))
+        self.assertEqual(e.slug, "mystery-contest")
+        er.refresh_content_hash(e)
+        er.submit(e, self.staff)
+        er.approve(e, self.admin, e.content_hash)
+        pub = EventPublication.objects.get(pk=e.pk)
+        self.assertIsNone(pub.start_date)
+        self.assertEqual(pub.milestones.get().date, dt.date(2027, 8, 31))
+        self.assertEqual(er.review_state(e), er.State.LIVE)
+
+    def test_no_dates_at_all_cannot_publish(self):
+        e = Event.objects.create(event_type="design_contest", title="Dateless")
+        er.refresh_content_hash(e)
+        problems = er.validate_for_publish(e)
+        self.assertTrue(any("至少填一個日期" in p for p in problems))
+        with self.assertRaises(er.ReviewError):
+            er.approve(e, self.admin, e.content_hash)
+        self.assertFalse(EventPublication.objects.exists())
+
+    def test_end_date_only_can_publish(self):
+        e = Event.objects.create(event_type="design_contest", title="Ends Only", end_date=dt.date(2027, 9, 30))
+        er.refresh_content_hash(e)
+        self.assertEqual(er.validate_for_publish(e), [])
+        er.approve(e, self.admin, e.content_hash)
+        pub = EventPublication.objects.get(pk=e.pk)
+        self.assertIsNone(pub.start_date)
+        self.assertEqual(pub.end_date, dt.date(2027, 9, 30))
+
+    def test_admin_changelist_with_dateless_event(self):
+        Event.objects.create(event_type="other", title="Dateless Listed")
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("admin:events_event_changelist") + "?review=all")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Dateless Listed")
+
     def test_admin_staff_cannot_open_review_page(self):
         self.client.force_login(self.staff)
         resp = self.client.get(reverse("admin:events_event_review", args=[self.event.pk]))

@@ -88,7 +88,7 @@ class EventAdmin(admin.ModelAdmin):
     autocomplete_fields = ("series",)
     readonly_fields = ("content_edited_by", "content_edited_at")
     inlines = [EventMilestoneInline, EventTranslationInline, EventGameInline, EventEntityInline]
-    actions = ("unpublish_selected",)
+    actions = ("approve_selected", "unpublish_selected")
 
     def changelist_view(self, request, extra_context=None):
         # 列表預設只顯示待審；其他狀態用側欄篩選，「全部」是 ?review=all。
@@ -129,9 +129,36 @@ class EventAdmin(admin.ModelAdmin):
 
     # ── 審核 ──
 
-    # 刻意沒有「批次核准」：核准一定要進審核頁看過內容與差異。
+    # 看得到審核類 action 的條件：events.review_event（super admin）。
     def has_review_permission(self, request):
         return er.can_review(request.user)
+
+    @admin.action(description="✅ 批次核准並發布（只處理待審的活動，需審核權限）", permissions=["review"])
+    def approve_selected(self, request, queryset):
+        """
+        沒進審核頁看差異，所以限制比單筆核准更嚴：
+          - 只處理目前狀態是「待審」的活動，其他一律略過
+          - expected_hash 用「送審當下」的雜湊，不是現在的：送審後又被改過的會被擋下，
+            核准的一定是 staff 送審的那一版
+        """
+        done, skipped = [], []
+        for event in queryset:
+            er.refresh_content_hash(event)
+            latest = er.latest_review(event)
+            if er.review_state(event, latest=latest) != er.State.PENDING:
+                skipped.append(f"{event.title}（不是待審）")
+                continue
+            try:
+                er.approve(event, request.user, latest.content_hash)
+                done.append(event.title)
+            except er.ReviewError as e:
+                skipped.append(f"{event.title}（{e}）")
+        if done:
+            self.message_user(request, f"✅ 已核准並發布 {len(done)} 筆。", level=messages.SUCCESS)
+        if skipped:
+            self.message_user(
+                request, f"略過 {len(skipped)} 筆：" + "；".join(skipped), level=messages.WARNING,
+            )
 
     @admin.action(description="🚫 下架（公開頁不再顯示，需審核權限）", permissions=["review"])
     def unpublish_selected(self, request, queryset):

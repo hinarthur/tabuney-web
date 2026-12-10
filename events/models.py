@@ -117,8 +117,10 @@ class Event(TimeStampedModel):
     # null 理由同 Edition.slug：繞過 save() 的建立路徑不會讓頁面 500
     slug = models.SlugField(max_length=220, unique=True, null=True, blank=True, allow_unicode=True)
 
-    start_date = models.DateField()
-    end_date = models.DateField(null=True, blank=True, help_text="單日活動留空")
+    # 可留空：比賽常查不到開始徵件日，只知道截止日等子日期（放 EventMilestone）。
+    # 沒有 start_date 的活動在月曆上靠 end_date 或子日期出現；發布前至少要有其中一個日期（見 review.validate_for_publish）。
+    start_date = models.DateField(null=True, blank=True, help_text="不確定可留空，改填下方的子日期")
+    end_date = models.DateField(null=True, blank=True, help_text="單日活動留空；開始日不明但知道結束日時，只填這個也可以")
     start_time = models.TimeField(null=True, blank=True)
     end_time = models.TimeField(null=True, blank=True)
     timezone = models.CharField(max_length=64, default="UTC", help_text="IANA 時區，例如 Europe/Berlin")
@@ -173,7 +175,7 @@ class Event(TimeStampedModel):
         ]
 
     def __str__(self):
-        return f"{self.title} ({self.start_date})"
+        return f"{self.title} ({self.start_date})" if self.start_date else self.title
 
     def save(self, *args, **kwargs):
         if not self.slug and self.title:
@@ -348,7 +350,8 @@ class EventPublication(TimeStampedModel):
 
     event_type = models.CharField(max_length=20, choices=EventType.choices)
     slug = models.SlugField(max_length=220, unique=True, null=True, blank=True, allow_unicode=True)
-    start_date = models.DateField()
+    # 沒有 start_date 的活動只靠 EventMilestonePublication 出現在月曆上
+    start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     date_precision = models.CharField(max_length=10, choices=DatePrecision.choices, default=DatePrecision.DAY)
     schedule_status = models.CharField(max_length=20, choices=ScheduleStatus.choices)
