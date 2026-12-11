@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static static_v translate_tags %}
+
+{% block title %}{{ title }}{% if date_text %} ({{ date_text }}){% endif %} - Tabuney{% endblock title %}
+{% block meta_description %}{% if summary %}{{ summary|truncatechars:160 }}{% else %}{% t "events.meta.description" %}{% endif %}{% endblock meta_description %}
+{% block og_type %}article{% endblock og_type %}
+{% block og_title %}{{ title }}{% endblock og_title %}
+{% block og_description %}{% if summary %}{{ summary|truncatechars:160 }}{% else %}{% t "events.meta.description" %}{% endif %}{% endblock og_description %}
+{% block twitter_title %}{{ title }}{% endblock twitter_title %}
+{% block twitter_description %}{% if summary %}{{ summary|truncatechars:160 }}{% else %}{% t "events.meta.description" %}{% endif %}{% endblock twitter_description %}
+{# block 不能放在 if 裡（一定會覆寫），所以條件寫在 block 內 #}
+{% block og_image %}{% if image_url %}{{ image_url }}{% else %}{{ SITE_URL }}{% static 'img/favicon/apple-icon-180x180.png' %}{% endif %}{% endblock og_image %}
+{% block twitter_image %}{% if image_url %}{{ image_url }}{% else %}{{ SITE_URL }}{% static 'img/favicon/apple-icon-180x180.png' %}{% endif %}{% endblock twitter_image %}
+
+{% block extrahead %}
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+{% endblock extrahead %}
+
+{% block content %}
+<article class="container ev-page ev-detail">
+  <p><a class="ev-back" href="{{ back_url }}">‹ {% if back_kind == "upcoming" %}{% t "events.detail.back_upcoming" %}{% else %}{% t "events.detail.back" %}{% endif %}</a></p>
+
+  <header class="ev-detail-head">
+    <p class="ev-item-meta">
+      <span class="ev-tag">{% t type_key %}</span>
+      {% if subtype_key %}<span class="ev-tag">{% t subtype_key %}</span>{% endif %}
+      {% if show_status %}<span class="ev-tag ev-tag--status">{% t status_key %}</span>{% endif %}
+      {% if series_name %}<span><span class="ev-minor">{% t "events.detail.series" %}</span> {{ series_name }}</span>{% endif %}
+    </p>
+    <h1 class="ev-title{% if pub.schedule_status == 'cancelled' %} ev-item--cancelled{% endif %}">{{ title }}</h1>
+  </header>
+
+  {% if image_url %}<img class="ev-detail-img" src="{{ image_url }}" alt="">{% endif %}
+
+  <dl class="ev-facts">
+    {% if date_text %}
+    <dt>{% t "events.detail.date" %}</dt>
+    <dd>
+      {{ date_text }}
+      {% if start_time %}・{{ start_time|time:"H:i" }}{% if end_time %}–{{ end_time|time:"H:i" }}{% endif %}{% endif %}
+      {% if start_time and c.timezone %}<span class="ev-minor">（{{ c.timezone }}）</span>{% endif %}
+    </dd>
+    {% endif %}
+    <dt>{% t "events.detail.location" %}</dt>
+    <dd>{% if pub.is_online %}{% t "events.online" %}{% elif location %}{{ location }}{% else %}—{% endif %}</dd>
+    {% if c.url %}
+    <dt>{% t "events.detail.website" %}</dt>
+    <dd><a href="{{ c.url }}" target="_blank" rel="noopener nofollow">{{ c.url|truncatechars:60 }}</a></dd>
+    {% endif %}
+  </dl>
+
+  {% if summary %}<div class="ev-summary">{{ summary|linebreaksbr }}</div>{% endif %}
+
+  {% if milestones %}
+  <section class="ev-section">
+    <h2>{% t "events.detail.milestones" %}</h2>
+    <ol class="ev-timeline">
+      {% for m in milestones %}
+      <li class="{% if m.is_past %}is-past{% endif %}">
+        <span class="ev-item-date">{{ m.date_text }}{% if m.time %} {{ m.time|time:"H:i" }}{% endif %}</span>
+        <span>{% if m.label %}{{ m.label }}{% else %}{% t m.key %}{% endif %}{% if m.region %} <span class="ev-minor">[{{ m.region }}]</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  {% if games %}
+  <section class="ev-section">
+    <h2>{% t "events.detail.games" %}</h2>
+    <ul class="ev-plain">
+      {% for role_key, name, slug, note in games %}
+      <li>
+        <span class="ev-tag">{% t role_key %}</span>
+        {% if slug %}<a href="{% url 'games:edition-detail' slug=slug %}">{{ name }}</a>{% else %}{{ name }}{% endif %}
+        {% if note %}<span class="ev-minor">— {{ note }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if entities %}
+  <section class="ev-section">
+    <h2>{% t "events.detail.entities" %}</h2>
+    <ul class="ev-plain">
+      {% for role_key, name in entities %}<li><span class="ev-tag">{% t role_key %}</span> {{ name }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</article>
+{% endblock content %}

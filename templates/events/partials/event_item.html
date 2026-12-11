@@ -1,0 +1,25 @@
+{% load translate_tags %}
+{% comment %}
+一筆月曆項目。compact=1 給月曆格（只有標題），否則是清單（日期、類型、地點）。
+子日期顯示成「活動名・報名截止」（分隔符號 ms_sep 依語言，見 views.calendar_view）；staff 自訂的 label 優先於類型名稱。
+{% endcomment %}
+<a class="ev-item ev-item--{{ item.kind }}{% if item.is_cancelled %} ev-item--cancelled{% endif %}" href="{{ item.url }}">
+  {% if compact %}
+    {% if item.kind == "milestone" %}<span class="ev-dot" aria-hidden="true">●</span>{% endif %}
+    <span class="ev-item-title">{{ item.title }}{% if item.kind == "milestone" %}{{ ms_sep }}{% if item.milestone_label %}{{ item.milestone_label }}{% else %}{% t item.milestone_key %}{% endif %}{% endif %}</span>
+  {% else %}
+    <span class="ev-item-date">{{ item.date_text }}</span>
+    <span class="ev-item-main">
+      <span class="ev-item-title">
+        {{ item.title }}{% if item.kind == "milestone" %}<span class="ev-item-ms">{{ ms_sep }}{% if item.milestone_label %}{{ item.milestone_label }}{% else %}{% t item.milestone_key %}{% endif %}</span>{% endif %}
+      </span>
+      <span class="ev-item-meta">
+        <span class="ev-tag">{% t item.type_key %}</span>
+        {% if item.show_status %}<span class="ev-tag ev-tag--status">{% t item.status_key %}</span>{% endif %}
+        {% if item.kind == "event" %}
+          {% if item.is_online %}<span>{% t "events.online" %}</span>{% elif item.location %}<span>{{ item.location }}</span>{% endif %}
+        {% endif %}
+      </span>
+    </span>
+  {% endif %}
+</a>

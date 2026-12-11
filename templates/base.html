@@ -121,6 +121,10 @@
                     {% if 'feed' in request.resolver_match.namespace %}class="active"{% endif %}>
                     {% t "news.title" %}
                     </a>
+                    <a href="{% url 'events:calendar' %}" 
+                    {% if 'events' in request.resolver_match.namespace %}class="active"{% endif %}>
+                    {% t "events.nav.events" %}
+                    </a>
                     <a href="{% url 'about' %}" 
                     {% if request.resolver_match.url_name == 'about' %}class="active"{% endif %}>
                     {% t "about.title" %}
@@ -230,6 +234,10 @@
                     <a href="{% url 'feed:list' %}" 
                     {% if 'feed' in request.resolver_match.namespace %}class="active"{% endif %}>
                     {% t "news.title" %}
+                    </a>
+                    <a href="{% url 'events:calendar' %}" 
+                    {% if 'events' in request.resolver_match.namespace %}class="active"{% endif %}>
+                    {% t "events.nav.events" %}
                     </a>
                     <a href="{% url 'about' %}" 
                     {% if request.resolver_match.url_name == 'about' %}class="active"{% endif %}>

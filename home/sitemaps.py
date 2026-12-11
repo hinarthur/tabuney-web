@@ -18,6 +18,8 @@ class StaticViewSitemap(Sitemap):
         "home": 1.0,
         "games:search": 0.9,
         "feed:list": 0.7,
+        "events:calendar": 0.7,
+        "events:upcoming": 0.6,
         "faq": 0.5,
         "about": 0.4,
         "privacy": 0.2,

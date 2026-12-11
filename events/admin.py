@@ -80,9 +80,9 @@ class EventReviewStatusFilter(admin.SimpleListFilter):
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     change_form_template = "admin/events/event/change_form.html"
-    list_display = ("title", "event_type", "start_date", "end_date", "date_precision",
+    list_display = ("title", "event_type", "event_subtype", "start_date", "end_date", "date_precision",
                     "schedule_status", "country_code", "importance", "review_status")
-    list_filter = (EventReviewStatusFilter, "event_type", "schedule_status", "date_precision", "is_online")
+    list_filter = (EventReviewStatusFilter, "event_type", "event_subtype", "schedule_status", "date_precision", "is_online")
     search_fields = ("title", "city", "venue", "slug")
     date_hierarchy = "start_date"
     autocomplete_fields = ("series",)
@@ -278,6 +278,7 @@ class EventAdmin(admin.ModelAdmin):
                 "same_as_live": state == er.State.LIVE,
                 "diff": er.snapshot_diff(live, draft),
                 "problems": er.validate_for_publish(event),
+                "warnings": er.publish_warnings(event),
                 "reviews": event.reviews.select_related("actor", "last_editor")[:20],
             },
         )
@@ -316,8 +317,8 @@ class EventMilestonePublicationInline(admin.TabularInline):
 
 @admin.register(EventPublication)
 class EventPublicationAdmin(_ReadOnlyAdmin):
-    list_display = ("__str__", "event_type", "start_date", "is_live", "approved_by_name", "approved_at")
-    list_filter = ("is_live", "event_type")
+    list_display = ("__str__", "event_type", "event_subtype", "start_date", "is_live", "approved_by_name", "approved_at")
+    list_filter = ("is_live", "event_type", "event_subtype")
     inlines = [EventMilestonePublicationInline]
 
 

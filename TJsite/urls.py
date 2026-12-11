@@ -14,6 +14,7 @@ from .admin import (
 )
 from feedback.admin_views import feedback_inbox
 from messaging.admin_views import send_email
+from events.sitemaps import EventSitemap
 from feed.sitemaps import WorkSitemap
 from game.legacy_views import LegacyEditionRedirect
 from game.sitemaps import EditionFlowchartSitemap, EditionSitemap
@@ -30,6 +31,7 @@ SITEMAPS = {
     'games': EditionSitemap,
     'games-flowchart': EditionFlowchartSitemap,
     'feeds': WorkSitemap,
+    'events': EventSitemap,
 }
 
 def app_ads_txt(request):
@@ -118,6 +120,7 @@ urlpatterns += i18n_patterns(
     path('', include('feed.web_urls')),
     path('', include('member.web_urls')),
     path('', include('interaction.web_urls')),
+    path('', include('events.web_urls')),
     path('about/', AboutView.as_view(), name='about'),
     path('privacy/', TemplateView.as_view(template_name='privacy.html'), name='privacy'),
     path('terms/', TemplateView.as_view(template_name='terms.html'), name='terms'),

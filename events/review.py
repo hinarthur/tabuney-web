@@ -22,8 +22,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import (
-    DatePrecision, EventEntity, EventGame, EventMilestonePublication,
-    EventPublication, EventReview, MilestoneType, Event,
+    RESERVED_SLUGS, DatePrecision, EventEntity, EventGame, EventMilestonePublication,
+    EventPublication, EventReview, MilestoneType, Event, is_milestone_only, subtype_error,
 )
 
 EDIT_PERM = "events.change_event"
@@ -118,6 +118,7 @@ def build_snapshot(event) -> dict:
 
     return {
         "event_type": event.event_type,
+        "event_subtype": event.event_subtype,
         "title": event.title,
         "summary": event.summary,
         "language": event.language.language if event.language_id else "",
@@ -150,6 +151,10 @@ def build_snapshot(event) -> dict:
 
 def snapshot_hash(snapshot) -> str:
     core = {k: v for k, v in snapshot.items() if k != "display"}
+    # event_subtype 是後來才加的欄位：留空時不算進雜湊，這樣在它出現之前就已發布的活動
+    # 雜湊不變，不會全部變成「已發布・有修改」。填了子類才算內容有變。
+    if not core.get("event_subtype"):
+        core.pop("event_subtype", None)
     raw = json.dumps(core, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -294,8 +299,13 @@ def validate_for_publish(event) -> list:
     problems = []
     if not (event.title or "").strip():
         problems.append("沒有標題。")
+    subtype_problem = subtype_error(event.event_type, event.event_subtype)
+    if subtype_problem:
+        problems.append(subtype_problem)
     if not event.slug:
         problems.append("沒有 slug。")
+    elif event.slug in RESERVED_SLUGS:
+        problems.append(f"slug「{event.slug}」是系統保留的網址，請改一個。")
     elif EventPublication.objects.filter(slug=event.slug).exclude(pk=event.pk).exists():
         problems.append(f"slug「{event.slug}」已被另一筆活動的公開版使用，請改 slug 或先重新核准那一筆。")
     if event.start_date and event.end_date and event.end_date < event.start_date:
@@ -307,6 +317,17 @@ def validate_for_publish(event) -> list:
             problems.append("有一筆相關遊戲沒有指定遊戲或版本。")
             break
     return problems
+
+
+def publish_warnings(event) -> list:
+    """不會擋下核准、但審核者應該知道的事。"""
+    warnings = []
+    if is_milestone_only(event.event_type, event.event_subtype) and not event.milestones.exists():
+        warnings.append(
+            "這類活動（比賽、募資）在月曆上預設只標出子日期（報名截止、作品提交、募資開始／結束等）。"
+            "目前沒有任何子日期，所以會退回顯示整段期間；請填入重點日子，月曆才會只標出那幾天。"
+        )
+    return warnings
 
 
 def submit(event, user, comment=""):
@@ -357,6 +378,7 @@ def approve(event, reviewer, expected_hash, comment=""):
                 content=snapshot,
                 content_hash=event.content_hash,
                 event_type=event.event_type,
+                event_subtype=event.event_subtype,
                 slug=event.slug,
                 start_date=event.start_date,
                 end_date=event.end_date,
@@ -423,7 +445,7 @@ def unpublish(event, reviewer, comment=""):
 # ─── 審核頁用的差異 ─────────────────────────────────
 
 SCALAR_FIELDS = [
-    ("event_type", "類型"), ("title", "標題"), ("summary", "簡介"), ("language", "原文語言"),
+    ("event_type", "大類"), ("event_subtype", "子類"), ("title", "標題"), ("summary", "簡介"), ("language", "原文語言"),
     ("slug", "Slug"), ("start_date", "開始日"), ("end_date", "結束日"),
     ("start_time", "開始時間"), ("end_time", "結束時間"), ("timezone", "時區"),
     ("date_precision", "日期精度"), ("schedule_status", "活動狀態"), ("importance", "重要度"),

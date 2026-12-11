@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static static_v translate_tags %}
+
+{% block title %}{% t "events.upcoming.title" %} - Tabuney{% endblock title %}
+{% block canonical %}{{ canonical }}{% endblock canonical %}
+{% block robots %}{% if noindex %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock robots %}
+{% block meta_description %}{% t "events.upcoming.description" %}{% endblock meta_description %}
+{% block og_title %}{% t "events.upcoming.title" %}{% endblock og_title %}
+{% block og_description %}{% t "events.upcoming.description" %}{% endblock og_description %}
+{% block twitter_title %}{% t "events.upcoming.title" %}{% endblock twitter_title %}
+{% block twitter_description %}{% t "events.upcoming.description" %}{% endblock twitter_description %}
+
+{% block extrahead %}
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+{% endblock extrahead %}
+
+{% block content %}
+<div class="container ev-page ev-upcoming">
+  <header class="ev-head">
+    <h1 class="ev-title">{% t "events.upcoming.title" %}</h1>
+    <div class="ev-nav">
+      <a class="ev-btn ev-btn--text" href="{{ calendar_url }}">‹ {% t "events.view.grid" %}</a>
+    </div>
+    {% if type_filters %}
+    <nav class="ev-filters">
+      {% for t_value, t_url in type_filters %}
+        <a class="ev-chip{% if t_value == event_type %} is-active{% endif %}" href="{{ t_url }}" rel="nofollow">
+          {% if t_value %}{% t "events.type."|add:t_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    {% if subtype_filters %}
+    <nav class="ev-filters ev-filters--sub">
+      {% for s_value, s_url in subtype_filters %}
+        <a class="ev-chip ev-chip--sub{% if s_value == event_subtype %} is-active{% endif %}" href="{{ s_url }}" rel="nofollow">
+          {% if s_value %}{% t "events.subtype."|add:s_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+
+  {% if data.is_empty %}
+    <p class="ev-empty">{% t "events.upcoming.empty" %}</p>
+  {% endif %}
+
+  {% if data.ongoing %}
+  <section class="ev-group">
+    <h2 class="ev-group-title">{% t "events.upcoming.ongoing" %}</h2>
+    <div class="ev-list ev-list--always">
+      {% for item in data.ongoing %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% for title, items in month_groups %}
+  <section class="ev-group">
+    <h2 class="ev-group-title">{{ title }}</h2>
+    <div class="ev-list ev-list--always">
+      {% for item in items %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  {% if data.undated %}
+  <section class="ev-group ev-undated">
+    <h2 class="ev-group-title">{% t "events.undated.title" %}</h2>
+    <div class="ev-list ev-list--always">
+      {% for item in data.undated %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if more_url %}
+  <p class="ev-more-link"><a class="ev-btn ev-btn--text" href="{{ more_url }}" rel="nofollow">{% t "events.upcoming.more" %}</a></p>
+  {% endif %}
+</div>
+{% endblock content %}

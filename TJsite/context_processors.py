@@ -41,6 +41,8 @@ def seo(request):
 
     alternates = []
     x_default = site + '/'
+    switch_query = getattr(request, 'lang_switch_query', '')
+    switch_query = '?' + switch_query if switch_query else ''
 
     match = getattr(request, 'resolver_match', None)
     # /api/ 之類不參與 i18n_patterns 的路徑沒有語言版本可列
@@ -54,8 +56,11 @@ def seo(request):
             alternates.append({
                 'code': code,
                 'label': LANGUAGE_LABELS.get(code, code.upper()),
-                'url': site + url,   # <link rel="alternate"> 用
-                'path': url,         # 導覽列語言切換器用（同源相對路徑）
+                'url': site + url,   # <link rel="alternate"> 用，永遠是不帶參數的正規網址
+                # 導覽列語言切換器用（同源相對路徑）。view 可以在 request 上放
+                # lang_switch_query，讓切換語言後維持當下狀態（例如活動月曆的月份與篩選）；
+                # 只加在切換器的連結上，hreflang 的 url 不受影響。
+                'path': url + switch_query,
             })
             if code == settings.LANGUAGE_CODE:
                 x_default = site + url

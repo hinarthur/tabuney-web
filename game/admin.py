@@ -5729,7 +5729,9 @@ class RulebookFlowchartAdmin(admin.ModelAdmin):
                     self.message_user(request, "已下架。", level=messages.SUCCESS)
                 else:
                     self.message_user(request, "未知的操作。", level=messages.ERROR)
-                return redirect(reverse("admin:game_rulebookflowchart_change", args=[chart.pk]))
+                    return redirect(reverse("admin:game_rulebookflowchart_review", args=[chart.pk]))
+                # 核准／退回／下架處理完就回清單，方便接著審下一張
+                return redirect(reverse("admin:game_rulebookflowchart_changelist"))
             except fr.ReviewError as e:
                 self.message_user(request, str(e), level=messages.ERROR)
                 return redirect(reverse("admin:game_rulebookflowchart_review", args=[chart.pk]))

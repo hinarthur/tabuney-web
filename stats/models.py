@@ -105,6 +105,7 @@ class PageVisit(models.Model):
         ('game_search', '遊戲搜尋'),
         ('about', '關於我們'),
         ('feed_list', '情報牆'),
+        ('events', '活動月曆'),
     )
 
     page = models.CharField(max_length=30, choices=PAGE_CHOICES)

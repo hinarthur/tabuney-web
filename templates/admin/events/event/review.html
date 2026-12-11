@@ -29,6 +29,9 @@
 {% if problems %}
   <ul style="color:#cf1322;">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
 {% endif %}
+{% if warnings %}
+  <ul style="color:#d46b08;">{% for w in warnings %}<li>⚠️ {{ w }}</li>{% endfor %}</ul>
+{% endif %}
 {% if not same_as_live and not problems %}
   {# form= 讓這顆按鈕送出頁面下方的審核表單（含 expected_hash 與審核意見） #}
   <p><button type="submit" form="review-decision-form" name="decision" value="approve" class="button default">✅ 核准並發布</button></p>

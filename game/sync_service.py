@@ -105,6 +105,8 @@ MEDIA_INCLUDE_PREFIXES = [
     "edition_thumbnails/",
     "ad/",
     "sitelogo/",
+    # 活動圖片（Event.image）。草稿的圖也會一起送，但 VPS 上沒有頁面會引用它，直到核准。
+    "events/",
 ]
 
 # Explicitly exclude

@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load static static_v translate_tags %}
+
+{% block title %}{% t "events.title" %} – {{ month_title }} - Tabuney{% endblock title %}
+{% block canonical %}{{ canonical }}{% endblock canonical %}
+{% block robots %}{% if noindex %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock robots %}
+{% block meta_description %}{% t "events.meta.description" %}{% endblock meta_description %}
+{% block og_title %}{% t "events.title" %} – {{ month_title }}{% endblock og_title %}
+{% block og_description %}{% t "events.meta.description" %}{% endblock og_description %}
+{% block twitter_title %}{% t "events.title" %} – {{ month_title }}{% endblock twitter_title %}
+{% block twitter_description %}{% t "events.meta.description" %}{% endblock twitter_description %}
+
+{% block extrahead %}
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+{% endblock extrahead %}
+
+{% block content %}
+<div class="container ev-page ev-view-{{ view|default:'auto' }}">
+  <header class="ev-head">
+    <h1 class="ev-title">{% t "events.title" %}</h1>
+    <div class="ev-nav">
+      {% if prev_url %}<a class="ev-btn" href="{{ prev_url }}" rel="prev" aria-label="{% t 'events.nav.prev' as prev_label %}{{ prev_label|force_escape }}">‹</a>{% endif %}
+      <h2 class="ev-month">{{ month_title }}</h2>
+      {% if next_url %}<a class="ev-btn" href="{{ next_url }}" rel="next" aria-label="{% t 'events.nav.next' as next_label %}{{ next_label|force_escape }}">›</a>{% endif %}
+      {% if today_url %}<a class="ev-btn ev-btn--text" href="{{ today_url }}">{% t "events.nav.today" %}</a>{% endif %}
+      <span class="ev-switch">
+        <a class="ev-btn ev-btn--text" href="{% url 'events:upcoming' %}">{% t "events.nav.upcoming" %}</a>
+        <a class="ev-btn ev-btn--text{% if view == 'grid' %} is-active{% endif %}" href="{{ grid_url }}" rel="nofollow">{% t "events.view.grid" %}</a>
+        <a class="ev-btn ev-btn--text{% if view == 'list' %} is-active{% endif %}" href="{{ list_url }}" rel="nofollow">{% t "events.view.list" %}</a>
+      </span>
+    </div>
+    {% if type_filters %}
+    <nav class="ev-filters">
+      {% for t_value, t_url in type_filters %}
+        <a class="ev-chip{% if t_value == event_type %} is-active{% endif %}" href="{{ t_url }}" rel="nofollow">
+          {% if t_value %}{% t "events.type."|add:t_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    {% if subtype_filters %}
+    <nav class="ev-filters ev-filters--sub">
+      {% for s_value, s_url in subtype_filters %}
+        <a class="ev-chip ev-chip--sub{% if s_value == event_subtype %} is-active{% endif %}" href="{{ s_url }}" rel="nofollow">
+          {% if s_value %}{% t "events.subtype."|add:s_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+
+  {% if data.is_empty %}
+    <p class="ev-empty">{% t "events.empty" %}</p>
+  {% endif %}
+
+  {# 月曆格：沒指定 view 時與清單一起輸出，由 CSS 依螢幕寬度擇一顯示 #}
+  {% if view != 'list' %}
+  <div class="ev-grid" role="table">
+    <div class="ev-grid-row ev-grid-head" role="row">
+      {% for w in weekdays %}<div class="ev-grid-wd" role="columnheader">{{ w }}</div>{% endfor %}
+    </div>
+    {% for week in data.weeks %}
+    <div class="ev-grid-row" role="row">
+      {% for day in week %}
+      <div class="ev-cell{% if not day.in_month %} is-out{% endif %}{% if day.is_today %} is-today{% endif %}" role="cell">
+        <span class="ev-cell-num">{{ day.date.day }}</span>
+        {% if day.in_month %}
+          {% for item in day.visible %}{% include "events/partials/event_item.html" with compact=1 %}{% endfor %}
+          {% if day.overflow %}
+          <details class="ev-more">
+            <summary>+{{ day.overflow|length }}</summary>
+            {% for item in day.overflow %}{% include "events/partials/event_item.html" with compact=1 %}{% endfor %}
+          </details>
+          {% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if view != 'grid' %}
+  <div class="ev-list">
+    {% for date, items in data.agenda %}
+      <section class="ev-list-day">
+        {% for item in items %}{% include "events/partials/event_item.html" %}{% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if data.undated %}
+  <section class="ev-undated">
+    <h3>{% t "events.undated.title" %}</h3>
+    <div class="ev-list ev-list--always">
+      {% for item in data.undated %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock content %}

@@ -127,6 +127,32 @@ const ARRANGE_BUTTONS: ArrangeButton[] = [
     <AlignSvg><rect x="2" y="1" width="12" height="1" opacity="0.5" /><rect x="2" y="14" width="12" height="1" opacity="0.5" /><rect x="3" y="3" width="4" height="10" rx="0.5" /><rect x="9" y="3" width="4" height="10" rx="0.5" /></AlignSvg>) },
 ];
 
+// legend 引用清理：node 文字內的 {{L:id}} 與 data.legend_ids 只能指向「目前存在的
+// legend 節點」。刪掉 legend 後，原本引用它的 node 要同步清掉，否則文字框會殘留
+// 看不見的標記、屬性面板也還留著失效的 id。沒有任何變動時回傳原物件（引用相等）。
+const liveLegendIds = (nodes: Node[]) =>
+  new Set(nodes.filter((n) => n.type === "legend").map((n) => n.id));
+
+function pruneDeadLegendRefs(n: Node, live: Set<string>): Node {
+  const d = n.data as Record<string, unknown> | undefined;
+  if (!d) return n;
+  let nd = d;
+  const lbl = d.label;
+  if (typeof lbl === "string") {
+    const cleaned = stripDeadRefs(lbl, live);
+    if (cleaned !== lbl) nd = { ...nd, label: cleaned };
+  }
+  const ids = d.legend_ids;
+  if (Array.isArray(ids)) {
+    const kept = ids.filter((id) => typeof id === "string" && live.has(id));
+    if (kept.length !== ids.length) {
+      const { legend_ids: _old, ...rest } = nd;
+      nd = kept.length ? { ...rest, legend_ids: kept } : rest;
+    }
+  }
+  return nd === d ? n : { ...n, data: nd };
+}
+
 // 右側面板的可展開／收合區塊。展開狀態記在 localStorage（讀寫都包 try/catch，
 // 隱私模式或被擋時退回預設值）。pad=false 讓內容自己決定內距（Properties 用）。
 function Section({ id, title, defaultOpen = true, pad = true, children }: {
@@ -232,6 +258,20 @@ function Editor({ config }: { config: Config }) {
     setEdges(initEdges);
     setTimeout(() => { fitView({ padding: 0.12 }); setViewReady(true); }, 80);
   }, []);
+
+  // 任何方式刪掉 legend（面板按鈕、Delete 鍵、Undo/Redo 後的狀態）都即時清掉
+  // 其他 node 上失效的引用，不等到存檔。
+  useEffect(() => {
+    if (isReadOnly) return;
+    const live = liveLegendIds(nodes);
+    let changed = false;
+    const next = nodes.map((n) => {
+      const p = pruneDeadLegendRefs(n, live);
+      if (p !== n) changed = true;
+      return p;
+    });
+    if (changed) setNodes(next);
+  }, [nodes, isReadOnly, setNodes]);
 
   // Keep refs current synchronously on every render (not via useEffect, which lags one paint)
   nodesRef.current = nodes;
@@ -637,18 +677,8 @@ function Editor({ config }: { config: Config }) {
       // by a deleted legend (React Flow's Delete key bypasses deleteSelectedNode),
       // and any edge whose endpoint is gone.
       const liveIds = new Set(nodes.map((n) => n.id));
-      const nodesToSave = nodes.map((n0) => {
-        // {{L:id}} refs in a label whose legend was deleted
-        const lbl = (n0.data as { label?: unknown } | undefined)?.label;
-        const cleaned = typeof lbl === "string" ? stripDeadRefs(lbl, liveIds) : lbl;
-        const n = cleaned === lbl ? n0 : { ...n0, data: { ...n0.data, label: cleaned } };
-        const ids = (n.data as { legend_ids?: unknown } | undefined)?.legend_ids;
-        if (!Array.isArray(ids)) return n;
-        const kept = ids.filter((id) => typeof id === "string" && liveIds.has(id));
-        if (kept.length === ids.length) return n;
-        const { legend_ids: _old, ...rest } = n.data as Record<string, unknown>;
-        return { ...n, data: kept.length ? { ...rest, legend_ids: kept } : rest };
-      });
+      // 引用只能指向 legend 節點；指向其他節點或已刪除節點的都清掉（與編輯中的即時清理同一套規則）
+      const nodesToSave = nodes.map((n0) => pruneDeadLegendRefs(n0, liveLegendIds(nodes)));
       const edgesToSave = edges.filter((e) => liveIds.has(e.source) && liveIds.has(e.target)).map((e) => {
         const pathEl = document.getElementById(e.id);
         const d = pathEl?.getAttribute("d") ?? null;

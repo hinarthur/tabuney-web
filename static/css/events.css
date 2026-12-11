@@ -1,0 +1,299 @@
+/* 活動月曆與詳情頁。只引用 theme.css 的變數，不寫死顏色。 */
+
+.ev-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 20px 48px;
+    color: var(--color-text-main);
+}
+
+.ev-title {
+    font-size: 2rem;
+    margin: 0 0 12px;
+}
+
+/* ── 標頭 ── */
+.ev-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.ev-month {
+    font-size: 1.35rem;
+    margin: 0 4px;
+    min-width: 9em;
+    text-align: center;
+}
+.ev-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--color-bg-popup);
+    color: var(--color-text-main);
+    text-decoration: none;
+    font-size: 1.1rem;
+}
+.ev-btn:hover { background: var(--color-bg-hover); }
+.ev-btn--text { font-size: 0.9rem; }
+.ev-btn.is-active {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+.ev-switch { margin-left: auto; display: inline-flex; gap: 6px; }
+
+.ev-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 20px;
+}
+.ev-chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    color: var(--color-text-minor);
+    text-decoration: none;
+    font-size: 0.85rem;
+}
+.ev-chip:hover { background: var(--color-bg-hover); }
+.ev-chip.is-active {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.ev-empty {
+    color: var(--color-text-minor);
+    padding: 16px 0;
+}
+
+/* ── 月曆格 ── */
+.ev-grid {
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--color-bg-popup);
+    box-shadow: var(--shadow-card);
+}
+.ev-grid-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.ev-grid-head {
+    background: var(--color-bg-alt);
+    border-bottom: 2px solid var(--color-primary);
+}
+.ev-grid-wd {
+    padding: 10px 8px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--color-text-main);
+    text-align: center;
+}
+.ev-cell {
+    min-height: 108px;
+    padding: 4px 5px 6px;
+    border-top: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.ev-grid-row .ev-cell:first-child { border-left: none; }
+.ev-cell.is-out { background: var(--color-bg-alt); }
+.ev-cell.is-out .ev-cell-num { color: var(--color-text-disabled); }
+.ev-cell-num {
+    font-size: 0.8rem;
+    color: var(--color-text-minor);
+    align-self: flex-end;
+    min-width: 22px;
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    border-radius: 50%;
+}
+.ev-cell.is-today .ev-cell-num {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.ev-cell .ev-item {
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    padding: 2px 5px;
+    border-radius: 4px;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-text-main);
+}
+.ev-cell .ev-item--event {
+    background: var(--color-bg-hover);
+    border-left: 3px solid var(--color-primary);
+}
+.ev-cell .ev-item--milestone:hover,
+.ev-cell .ev-item--event:hover { background: var(--overlay-hover); }
+.ev-dot { color: var(--color-secondary); margin-right: 2px; }
+
+.ev-more summary {
+    font-size: 0.75rem;
+    color: var(--color-link);
+    cursor: pointer;
+    padding: 0 5px;
+    list-style: none;
+}
+.ev-more summary::-webkit-details-marker { display: none; }
+
+/* ── 清單 ── */
+.ev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ev-list .ev-item {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--color-bg-popup);
+    border: 1px solid var(--border-card);
+    box-shadow: var(--shadow-card);
+    text-decoration: none;
+    color: var(--color-text-main);
+}
+.ev-list .ev-item:hover { box-shadow: var(--shadow-card-hover); }
+.ev-list .ev-item--milestone { border-left: 3px solid var(--color-secondary); }
+.ev-list .ev-item--event { border-left: 3px solid var(--color-primary); }
+.ev-list-day { display: flex; flex-direction: column; gap: 8px; }
+
+.ev-item-date {
+    flex: 0 0 11em;
+    font-size: 0.85rem;
+    color: var(--color-text-minor);
+    font-variant-numeric: tabular-nums;
+}
+.ev-item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ev-item-title { font-weight: 600; }
+.ev-item-ms { font-weight: 400; color: var(--color-text-minor); }
+.ev-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--color-text-minor);
+    margin: 0;
+}
+.ev-tag {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--color-bg-alt);
+    color: var(--color-text-minor);
+    font-size: 0.75rem;
+}
+.ev-tag--status { color: var(--color-error); }
+.ev-item--cancelled .ev-item-title,
+h1.ev-item--cancelled { text-decoration: line-through; color: var(--color-text-negative); }
+
+.ev-undated { margin-top: 28px; }
+.ev-undated h3 {
+    font-size: 1rem;
+    color: var(--color-text-minor);
+    margin: 0 0 10px;
+}
+
+/* ── 版面切換 ──
+   沒指定 view（ev-view-auto）時兩種版面都輸出：桌機看月曆格、手機看清單。
+   指定了 view 就只輸出那一種（模板控制），這裡不用處理。 */
+.ev-view-auto .ev-list:not(.ev-list--always) { display: none; }
+@media (max-width: 768px) {
+    .ev-view-auto .ev-grid { display: none; }
+    .ev-view-auto .ev-list:not(.ev-list--always) { display: flex; }
+    .ev-switch { margin-left: 0; }
+    .ev-item-date { flex-basis: auto; }
+    .ev-list .ev-item { flex-direction: column; gap: 4px; }
+    .ev-cell { min-height: 72px; }
+}
+
+/* ── 詳情頁 ── */
+.ev-detail { max-width: 760px; }
+.ev-back { color: var(--color-link); text-decoration: none; font-size: 0.9rem; }
+.ev-detail-head { margin: 12px 0 16px; }
+.ev-detail-head .ev-title { margin-top: 8px; }
+.ev-detail-img {
+    display: block;
+    max-width: 100%;
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+.ev-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 18px;
+    margin: 0 0 20px;
+    padding: 14px 16px;
+    background: var(--color-bg-popup);
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+}
+.ev-facts dt { color: var(--color-text-minor); }
+.ev-facts dd { margin: 0; overflow-wrap: anywhere; }
+.ev-facts a { color: var(--color-link); }
+.ev-minor { color: var(--color-text-minor); font-size: 0.85em; }
+.ev-summary { line-height: 1.7; margin-bottom: 24px; }
+.ev-section { margin-bottom: 24px; }
+.ev-section h2 { font-size: 1.15rem; margin: 0 0 10px; }
+.ev-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 14px;
+    border-left: 2px solid var(--border-subtle);
+}
+.ev-timeline li {
+    display: flex;
+    gap: 14px;
+    padding: 6px 0;
+    position: relative;
+}
+.ev-timeline li::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 13px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-secondary);
+}
+.ev-timeline li.is-past { color: var(--color-text-disabled); }
+.ev-timeline li.is-past::before { background: var(--color-text-disabled); }
+.ev-plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ev-plain a { color: var(--color-link); }
+
+/* ── 即將到來 ── */
+.ev-group { margin-bottom: 28px; }
+.ev-group-title {
+    font-size: 1.1rem;
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.ev-undated .ev-group-title { color: var(--color-text-minor); }
+.ev-more-link { text-align: center; margin-top: 8px; }
+
+/* 第二排：子類篩選 */
+.ev-filters--sub { margin-top: -8px; padding-left: 14px; border-left: 2px solid var(--border-subtle); }
+.ev-chip--sub { font-size: 0.8rem; padding: 3px 10px; }

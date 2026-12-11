@@ -240,6 +240,8 @@ class PublishFlowTests(FlowchartReviewTestBase):
             "decision": "approve", "expected_hash": self.chart.content_hash, "comment": "OK",
         })
         self.assertEqual(resp.status_code, 302)
+        # 核准後回清單，不是回編輯頁
+        self.assertEqual(resp.url, reverse("admin:game_rulebookflowchart_changelist"))
         self.assertTrue(self.chart.publication.is_live)
         self.assertEqual(self.chart.publication.approved_by_name, "reviewer")
 

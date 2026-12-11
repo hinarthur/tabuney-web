@@ -1,0 +1,67 @@
+"""
+活動詳情頁的 schema.org Event 節點。
+
+Google 對 Event 的硬性要求是 name、startDate、location；缺任何一個，整個節點會被判
+無效、在 Search Console 留下錯誤。所以沒有開始日、日期精度不到「日」、或沒有地點
+（也不是線上）時，乾脆不輸出，比輸出一個無效節點好。
+"""
+
+from .models import DatePrecision
+
+_STATUS = {
+    "scheduled": "https://schema.org/EventScheduled",
+    "tentative": "https://schema.org/EventScheduled",
+    "postponed": "https://schema.org/EventPostponed",
+    "cancelled": "https://schema.org/EventCancelled",
+}
+
+
+def _dt(date_iso, time_iso):
+    if not date_iso:
+        return None
+    return f"{date_iso}T{time_iso}" if time_iso else date_iso
+
+
+def event_jsonld(pub, page_url, title, summary, image_url=None):
+    c = pub.content or {}
+    if not c.get("start_date") or pub.date_precision != DatePrecision.DAY:
+        return None
+
+    if pub.is_online:
+        location = {"@type": "VirtualLocation", "url": c.get("url") or page_url}
+        mode = "https://schema.org/OnlineEventAttendanceMode"
+    elif c.get("venue") or c.get("city"):
+        address = {"@type": "PostalAddress"}
+        if c.get("city"):
+            address["addressLocality"] = c["city"]
+        if c.get("country_code"):
+            address["addressCountry"] = c["country_code"].strip().upper()  # schema.org 用 ISO 代碼，不用全名
+        location = {"@type": "Place", "name": c.get("venue") or c.get("city"), "address": address}
+        mode = "https://schema.org/OfflineEventAttendanceMode"
+    else:
+        return None
+
+    node = {
+        "@type": "Event",
+        "@id": f"{page_url}#event",
+        "name": title,
+        "url": page_url,
+        "startDate": _dt(c.get("start_date"), c.get("start_time")),
+        "eventStatus": _STATUS.get(pub.schedule_status, _STATUS["scheduled"]),
+        "eventAttendanceMode": mode,
+        "location": location,
+    }
+    end = _dt(c.get("end_date"), c.get("end_time"))
+    if end:
+        node["endDate"] = end
+    if summary:
+        node["description"] = summary
+    if image_url:
+        node["image"] = [image_url]
+
+    names = c.get("display", {}).get("entities", {})
+    organizers = [names[e["entity_id"]] for e in c.get("entities", [])
+                  if e.get("role") == "organizer" and names.get(e["entity_id"])]
+    if organizers:
+        node["organizer"] = [{"@type": "Organization", "name": n} for n in organizers]
+    return node

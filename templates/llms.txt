@@ -30,9 +30,10 @@ Each URL returns only its own section — fetching one does not include the cont
 
 ## News and articles
 - [Board game news feed]({{ SITE_URL }}/feeds/): article index. Individual articles are linked from there.
+- [Board game events calendar]({{ SITE_URL }}/events/): conventions, contests, training, product releases and awards by month; `{{ SITE_URL }}/events/upcoming/` lists what is coming next and `{{ SITE_URL }}/events/<slug>/` is a single event.
 
 ## Notes for crawlers
-- Full URL inventory: [sitemap index]({{ SITE_URL }}/sitemap.xml) — per-section sitemaps with hreflang alternates for games, articles and static pages.
+- Full URL inventory: [sitemap index]({{ SITE_URL }}/sitemap.xml) — per-section sitemaps with hreflang alternates for games, articles, events and static pages.
 - Crawl policy, including per-agent rules for AI crawlers: [robots.txt]({{ SITE_URL }}/robots.txt).
 - `/api/`, `/acct/`, `/my/`, `/membership/` and search-result URLs (`?q=`) are excluded from crawling; they hold no reference content.
 - Flowcharts, flowchart text versions and game master scripts are written by Tabuney from published rulebooks and reviewed by editors. They are summaries of how a game is played — they are not reproductions of the publisher's rulebook text.

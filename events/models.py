@@ -20,6 +20,7 @@ import uuid
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -31,14 +32,58 @@ from translation.models import Region, Tribe
 # ─── 共用 choices ─────────────────────────────────
 
 class EventType(models.TextChoices):
+    """大類（必填）。"""
     CONVENTION = "convention", "展會"
-    TOURNAMENT = "tournament", "比賽"
+    CONTEST = "contest", "比賽"
+    TRAINING = "training", "培訓"
+    PRODUCT = "product", "產品"
+    AWARD = "award", "獎項"
+    OTHER = "other", "其他"
+
+
+class EventSubtype(models.TextChoices):
+    """子類（選填）。每個子類只屬於一個大類，見 SUBTYPES。"""
     DESIGN_CONTEST = "design_contest", "設計比賽"
+    TOURNAMENT = "tournament", "遊戲比賽"
+    COURSE = "course", "課程"
+    WORKSHOP = "workshop", "工作坊"
+    CERTIFICATE = "certificate", "證書"
     RELEASE = "release", "發售"
     CROWDFUNDING = "crowdfunding", "募資"
-    AWARD = "award", "獎項"
-    ONLINE_SHOWCASE = "online_showcase", "線上發表"
-    OTHER = "other", "其他"
+    WAREHOUSE_SALE = "warehouse_sale", "倉庫特賣"
+
+
+# 大類 → 其下的子類。沒有出現的大類（convention／award／other）沒有子類。
+SUBTYPES = {
+    EventType.CONTEST: [EventSubtype.DESIGN_CONTEST, EventSubtype.TOURNAMENT],
+    EventType.TRAINING: [EventSubtype.COURSE, EventSubtype.WORKSHOP, EventSubtype.CERTIFICATE],
+    EventType.PRODUCT: [EventSubtype.RELEASE, EventSubtype.CROWDFUNDING, EventSubtype.WAREHOUSE_SALE],
+}
+SUBTYPE_PARENT = {sub.value: parent.value for parent, subs in SUBTYPES.items() for sub in subs}
+
+# 月曆上只標出子日期（報名截止、作品提交、募資開始／結束…），不畫活動本身的整段期間。
+# 這些活動橫跨的時間長，整段畫出來會蓋住一整排而看不出重點。活動的開始日／結束日仍保留，
+# 詳情頁照常顯示；只有「沒有任何子日期」的活動會退回顯示整段期間（見 selectors._hide_long_spans）。
+# 以大類為單位（比賽整類），或以子類為單位（產品之下只有募資，發售和倉庫特賣不套用）。
+MILESTONE_ONLY_TYPES = {EventType.CONTEST.value}
+MILESTONE_ONLY_SUBTYPES = {EventSubtype.CROWDFUNDING.value}
+
+
+def is_milestone_only(event_type, event_subtype):
+    return event_type in MILESTONE_ONLY_TYPES or event_subtype in MILESTONE_ONLY_SUBTYPES
+
+
+def subtype_error(event_type, event_subtype):
+    """子類與大類不符時回傳錯誤訊息，沒問題回 None。子類留空永遠合法。"""
+    if not event_subtype:
+        return None
+    parent = SUBTYPE_PARENT.get(event_subtype)
+    if parent is None:
+        return f"不認識的子類「{event_subtype}」。"
+    if parent != event_type:
+        label = dict(EventType.choices).get(parent, parent)
+        return f"子類「{dict(EventSubtype.choices)[event_subtype]}」屬於大類「{label}」，與所選大類不符。"
+    return None
 
 
 class DatePrecision(models.TextChoices):
@@ -104,7 +149,11 @@ class Event(TimeStampedModel):
         EventSeries, null=True, blank=True,
         on_delete=models.SET_NULL, related_name="events",
     )
-    event_type = models.CharField(max_length=20, choices=EventType.choices, db_index=True)
+    event_type = models.CharField(max_length=20, choices=EventType.choices, db_index=True, verbose_name="大類")
+    event_subtype = models.CharField(
+        max_length=20, choices=EventSubtype.choices, blank=True, default="", verbose_name="子類",
+        help_text="選填，必須屬於上面選的大類：比賽（設計比賽／遊戲比賽）、培訓（課程／工作坊／證書）、產品（發售／募資／倉庫特賣）",
+    )
 
     # 原文標題/簡介；其他語言放 EventTranslation
     title = models.CharField(max_length=200)
@@ -177,10 +226,20 @@ class Event(TimeStampedModel):
     def __str__(self):
         return f"{self.title} ({self.start_date})" if self.start_date else self.title
 
+    def clean(self):
+        super().clean()
+        error = subtype_error(self.event_type, self.event_subtype)
+        if error:
+            raise ValidationError({"event_subtype": error})
+
     def save(self, *args, **kwargs):
         if not self.slug and self.title:
             self.slug = build_unique_event_slug(self)
         super().save(*args, **kwargs)
+
+
+# 固定路由（見 events/web_urls.py）佔用的路徑，活動不能取這些 slug
+RESERVED_SLUGS = {"upcoming"}
 
 
 def build_unique_event_slug(event) -> str:
@@ -191,6 +250,8 @@ def build_unique_event_slug(event) -> str:
     from game.slugs import slugify_title
 
     base = slugify_title(event.title) or "event"
+    if base in RESERVED_SLUGS:
+        base = f"{base}-event"
     if event.start_date:
         year = str(event.start_date.year)
         if not base.endswith(year):
@@ -349,6 +410,7 @@ class EventPublication(TimeStampedModel):
     content_hash = models.CharField(max_length=64)
 
     event_type = models.CharField(max_length=20, choices=EventType.choices)
+    event_subtype = models.CharField(max_length=20, choices=EventSubtype.choices, blank=True, default="")
     slug = models.SlugField(max_length=220, unique=True, null=True, blank=True, allow_unicode=True)
     # 沒有 start_date 的活動只靠 EventMilestonePublication 出現在月曆上
     start_date = models.DateField(null=True, blank=True)
