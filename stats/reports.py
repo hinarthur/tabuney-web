@@ -118,7 +118,7 @@ def page_visit_insights(page, days=30):
 
 # admin 首頁折線圖要比較的頁面，固定順序——前端照這個順序指定線的顏色，
 # 順序本身就是色盲安全性的一部分（見 dataviz skill），改順序要連前端一起改。
-TRACKED_PAGES = ('home', 'membership', 'game_search', 'about', 'feed_list')
+TRACKED_PAGES = ('home', 'membership', 'game_search', 'about', 'feed_list', 'events')
 
 
 def all_page_visit_insights(days=30):

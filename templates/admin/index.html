@@ -6,14 +6,15 @@
     /* 各頁面到訪圖的分類色——順序固定（不循環），順序本身就是色盲安全性的
        一部分，改動請連同 renderPageVisits() 裡的 PAGE_ORDER 一起改。數值取自
        站方 dataviz 規範的驗證色盤（node scripts/validate_palette.js 過關）。
-       首頁量級比其餘 4 頁高一個數量級，共用左軸會把其他線壓成貼底的直線，
-       所以 --pv-home 走長條＋右軸，其餘 4 頁維持折線＋左軸。 */
+       首頁量級比其餘 5 頁高一個數量級，共用左軸會把其他線壓成貼底的直線，
+       所以 --pv-home 走長條＋右軸，其餘 5 頁維持折線＋左軸。 */
     .pv-chart-wrap {
         --pv-home: #2a78d6;
         --pv-membership: #eb6834;
         --pv-game_search: #1baf7a;
         --pv-about: #eda100;
         --pv-feed_list: #e87ba4;
+        --pv-events: #008300;
     }
     @media (prefers-color-scheme: dark) {
         html:not([data-theme="light"]) .pv-chart-wrap {
@@ -22,6 +23,7 @@
             --pv-game_search: #199e70;
             --pv-about: #c98500;
             --pv-feed_list: #d55181;
+            --pv-events: #008300;
         }
     }
     html[data-theme="dark"] .pv-chart-wrap {
@@ -30,6 +32,7 @@
         --pv-game_search: #199e70;
         --pv-about: #c98500;
         --pv-feed_list: #d55181;
+        --pv-events: #008300;
     }
 
     /* 語言點擊圖：同一份分類色盤的前六格（藍/橘/青/黃/洋紅/綠），順序對應
@@ -330,7 +333,7 @@
     <h3>各頁面到訪人次（近 30 天）</h3>
     <p id="page-visit-summary">載入中…</p>
     <p style="color:#666;font-size:0.9em;">
-        長條＝首頁（右軸）；折線＝其餘 4 頁（左軸）。首頁量級高出一截，分軸才看得出其他頁的起伏。
+        長條＝首頁（右軸）；折線＝其餘 5 頁（左軸）。首頁量級高出一截，分軸才看得出其他頁的起伏。
         匿名訪客不記識別碼，數字是「頁面載入次數」而非不重複訪客數；已登入會員 30 分鐘內
         重訪同一頁只算一次；已排除明顯的爬蟲流量。
     </p>
@@ -834,8 +837,8 @@
 
     // 固定順序，對應 stats/reports.py 的 TRACKED_PAGES 與上面 <style> 裡的 --pv-* 色票。
     // 這個順序不能循環套色——順序本身是色盲安全性的一部分，改動要連色票一起改。
-    const PAGE_ORDER = ['home', 'membership', 'game_search', 'about', 'feed_list'];
-    // 首頁人次比其餘各頁高一個數量級，共用左軸會把其他 4 條線壓成貼底的直線，
+    const PAGE_ORDER = ['home', 'membership', 'game_search', 'about', 'feed_list', 'events'];
+    // 首頁人次比其餘各頁高一個數量級，共用左軸會把其他 5 條線壓成貼底的直線，
     // 所以它獨自走長條＋右軸（跟語言點擊圖的 menu_open 同一套做法）。
     const PAGE_BAR = 'home';
 

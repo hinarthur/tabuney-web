@@ -570,8 +570,8 @@ function Editor({ config }: { config: Config }) {
   // ── multi-select: match size / align ────────────────────────────────────────
   // 尺寸優先取 style（編輯器存的尺寸），其次是 React Flow 量到的實際尺寸。
   function nodeSize(n: Node): { w: number; h: number } {
-    const w = Number(n.style?.width ?? n.measured?.width ?? n.width ?? 140);
-    const h = Number(n.style?.height ?? n.measured?.height ?? n.height ?? 50);
+    const w = Number(n.measured?.width ?? n.style?.width ?? n.width ?? 140);
+    const h = Number(n.measured?.height ?? n.style?.height ?? n.height ?? 50);
     return { w, h };
   }
   const multiSelected = nodes.filter((n) => n.selected);
@@ -623,8 +623,8 @@ function Editor({ config }: { config: Config }) {
       .sort((a, b) => (horiz ? a.n.position.x - b.n.position.x : a.n.position.y - b.n.position.y));
     const size = (i: { w: number; h: number }) => (horiz ? i.w : i.h);
     const start = horiz ? items[0].n.position.x : items[0].n.position.y;
-    const last = items[items.length - 1];
-    const end = (horiz ? last.n.position.x : last.n.position.y) + size(last);
+    // 終點取「所有節點最遠的邊緣」，不是排序最後那個的邊緣（較大的節點可能更靠外）。
+    const end = Math.max(...items.map((i) => (horiz ? i.n.position.x : i.n.position.y) + size(i)));
     const gap = (end - start - items.reduce((s, i) => s + size(i), 0)) / (items.length - 1);
     const pos = new Map<string, { x: number; y: number }>();
     let cursor = start;

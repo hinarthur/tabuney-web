@@ -1111,3 +1111,24 @@ class NavAndSitemapTests(TestCase):
         self.assertIn("/events/</loc>", body)
         self.assertIn("/events/upcoming/</loc>", body)
         self.assertIn("https://", body)
+
+
+class DashboardPageVisitTests(TestCase):
+    def test_events_is_tracked_and_counted_without_cookie(self):
+        from stats.models import PageVisit
+        from stats.reports import TRACKED_PAGES, all_page_visit_insights
+
+        self.assertIn("events", TRACKED_PAGES)
+        before = PageVisit.objects.filter(page="events").count()
+        # 沒有 UA 的請求會被當成爬蟲排除，所以測試要帶一般瀏覽器的 UA
+        ua = {"HTTP_USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36"}
+        r = self.client.get("/events/", **ua)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.cookies)
+        self.client.get("/events/upcoming/", **ua)
+        self.client.get("/events/", HTTP_USER_AGENT="Googlebot/2.1")
+        total = sum(PageVisit.objects.filter(page="events").values_list("count", flat=True))
+        self.assertEqual(total, 2)
+        self.assertEqual(all_page_visit_insights()["events"]["label"], "活動月曆")
+        self.assertEqual(all_page_visit_insights()["events"]["summary"]["total"], 2)
+        self.assertEqual(before, 0)
