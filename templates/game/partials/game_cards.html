@@ -1,4 +1,4 @@
-{% load translate_tags %}
+{% load translate_tags static %}
 {% for edition in results %}
 <div class="game-card{% if edition.search_is_unlocked %} has-access-ribbon{% endif %}">
     {% comment %}
@@ -25,7 +25,7 @@
                 <img src="{{ edition.thumbnail.url }}" alt="{{ edition.name }}" loading="lazy">
                 {% endif %}
             {% else %}
-                <i class="fas fa-image placeholder-icon"></i>
+                <img class="placeholder-logo" src="{% static 'img/tabuney_icon.png' %}" alt="" loading="lazy">
             {% endif %}
         </a>
         {# 登入者自己的收藏／喜好；匿名訪客的 member_status/rating 都是 None，不會輸出 #}

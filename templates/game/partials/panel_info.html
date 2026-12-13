@@ -36,7 +36,7 @@
                             <img src="{{ edition.thumbnail.url }}" alt="{{ edition.name }}" class="info-image" {% if user_interaction.rating == 'nightmare' %}style="filter: grayscale(0.5) opacity(0.8);"{% endif %}>
                         {% else %}
                             <div style="width:100%; aspect-ratio:1; background:var(--color-bg-alt); display:flex; align-items:center; justify-content:center; color:var(--color-text-minor);">
-                                <i class="fas fa-image" style="font-size: 3rem;"></i>
+                                <img src="{% static 'img/tabuney_icon.png' %}" alt="" style="width:40%; height:auto; filter:grayscale(1); opacity:0.3;">
                             </div>
                         {% endif %}
                     </div>

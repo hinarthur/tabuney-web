@@ -145,10 +145,20 @@
     object-fit: contain;
 }
 
-.placeholder-icon {
-    font-size: 2rem;
-    color: var(--color-text-minor);
+/* 沒有圖片的版本：以網站 logo 灰階顯示 */
+.placeholder-logo {
+    width: 50%;
+    height: auto;
+    max-height: 60%;
+    object-fit: contain;
+    filter: grayscale(1);
     opacity: 0.3;
+}
+
+.autocomplete-thumb-placeholder .placeholder-logo {
+    width: 24px;
+    height: 24px;
+    max-height: none;
 }
 
 /* min-width:0 是關鍵：flex 子元素預設 min-width:auto，遊戲名一長就會把

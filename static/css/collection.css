@@ -220,9 +220,11 @@
     transform: translateY(0);
 }
 
-.placeholder-icon {
-    font-size: 3rem;
-    color: var(--color-text-minor);
+/* 沒有圖片的版本：以網站 logo 灰階顯示 */
+.placeholder-logo {
+    width: 40%;
+    height: auto;
+    filter: grayscale(1);
     opacity: 0.3;
 }
 

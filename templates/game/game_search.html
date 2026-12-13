@@ -19,7 +19,7 @@
 {% block twitter_description %}{% t "seo.game.search.description" %}{% endblock twitter_description %}
 
 {% block extrahead %}
-<link rel="stylesheet" href="{% static 'css/game_search.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/game_search.css' %}?v=11">
 {% endblock extrahead %}
 
 {% block content %}
@@ -225,8 +225,10 @@
             } else {
                 const placeholder = document.createElement('span');
                 placeholder.className = 'autocomplete-thumb autocomplete-thumb-placeholder';
-                const icon = document.createElement('i');
-                icon.className = 'fas fa-image';
+                const icon = document.createElement('img');
+                icon.className = 'placeholder-logo';
+                icon.src = "{% static 'img/tabuney_icon.png' %}";
+                icon.alt = '';
                 placeholder.appendChild(icon);
                 link.appendChild(placeholder);
             }

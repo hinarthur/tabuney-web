@@ -13,7 +13,7 @@
 {% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock robots %}
 
 {% block extrahead %}
-<link rel="stylesheet" href="{% static 'css/collection.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'css/collection.css' %}?v=8">
 {% endblock extrahead %}
 
 {% block content %}
@@ -49,7 +49,7 @@
                     {% if interaction.edition.thumbnail %}
                     <img src="{{ interaction.edition.thumbnail.url }}" alt="{{ interaction.edition.name }}"{% if forloop.counter0 < 4 %}{% if forloop.first %} fetchpriority="high"{% endif %}{% else %} loading="lazy"{% endif %}>
                     {% else %}
-                    <i class="fas fa-image placeholder-icon"></i>
+                    <img class="placeholder-logo" src="{% static 'img/tabuney_icon.png' %}" alt="" loading="lazy">
                     {% endif %}
                     <div class="edition-name-overlay">{{ interaction.edition.name }}</div>
                 </div>
