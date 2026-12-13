@@ -43,7 +43,7 @@
             e.stopPropagation();
             var open = mobile.classList.toggle('open');
             hb.setAttribute('aria-expanded', String(open));
-            mobile.setAttribute('aria-hidden', String(!open));
+            mobile.inert = !open;
         });
 
         document.addEventListener('click', function (e) {
@@ -51,7 +51,7 @@
                 if (mobile.classList.contains('open')) {
                     mobile.classList.remove('open');
                     hb.setAttribute('aria-expanded', 'false');
-                    mobile.setAttribute('aria-hidden', 'true');
+                    mobile.inert = true;
                 }
             }
         });
@@ -61,7 +61,7 @@
             a.addEventListener('click', function () {
                 mobile.classList.remove('open');
                 hb.setAttribute('aria-expanded', 'false');
-                mobile.setAttribute('aria-hidden', 'true');
+                mobile.inert = true;
             });
         });
     }

@@ -55,6 +55,23 @@ DEBUG = os.getenv('DEBUG', 'True') == 'True'
 USE_X_FORWARDED_HOST = True
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# HSTS：告訴瀏覽器之後一律走 https。SecurityMiddleware 只會在「請求本身是 https」時才送
+# 這個 header（靠上面的 X-Forwarded-Proto 判斷），所以 http 的本機開發不受影響；
+# DEBUG 時仍明確設 0，避免本機瀏覽器把 localhost 記成 https-only。
+# 刻意不開 INCLUDE_SUBDOMAINS / PRELOAD：這兩個一旦送出幾乎無法收回，
+# 而子網域（例如 tablejourney.tabuney.com）是否全上 https 目前沒保證。
+# 要先試水溫可在 .env.production 設 SECURE_HSTS_SECONDS=300 再逐步拉長。
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0" if DEBUG else "31536000"))
+
+# Content-Security-Policy（由 TJsite.middleware.ContentSecurityPolicyMiddleware 送出）。
+# 目前只放不會擋到現有功能的指令，說明見該 middleware。要設成空字串可整個關掉。
+CSP_POLICY = os.getenv(
+    "CSP_POLICY",
+    "base-uri 'self'; object-src 'none'; frame-ancestors 'self'",
+)
+# 想收斂 script-src 等時，先填這個（只回報不阻擋），確認不誤擋再併進 CSP_POLICY。
+CSP_REPORT_ONLY_POLICY = os.getenv("CSP_REPORT_ONLY_POLICY", "")
+
 # 如果用 Nginx 反向代理，這個也建議加
 USE_X_FORWARDED_PORT = True
 
@@ -138,6 +155,10 @@ MIDDLEWARE = [
     # 放最外層才看得到所有回應（含路由完全沒中的 404）；它只旁聽、不改變任何行為
     'stats.middleware.ErrorLogMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    # 替回應補 ETag，並在 If-None-Match 相符時回 304（爬蟲／瀏覽器重抓不用重傳整頁）。
+    # 放在 Session 外層，才算得到最終內容；ETag 是依 body 雜湊，所以含 CSRF token 或
+    # 隨機內容的頁面每次都會不同，只是拿不到 304，不會出錯。
+    'django.middleware.http.ConditionalGetMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # LocalePathMiddleware 必須在 SessionMiddleware 之後、CommonMiddleware 之前：
     # 它要先啟動語言，CommonMiddleware 的 APPEND_SLASH 重導才會帶上正確的語言前綴。
@@ -147,6 +168,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'TJsite.middleware.ContentSecurityPolicyMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     "corsheaders.middleware.CorsMiddleware",
     # 你的自訂 middleware

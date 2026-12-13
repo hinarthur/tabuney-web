@@ -57,3 +57,34 @@ class MemoryWatchMiddleware:
                     after - before, before, after, request.method, request.get_full_path(),
                 )
         return response
+
+
+class ContentSecurityPolicyMiddleware:
+    """送出 Content-Security-Policy header（基礎版，只含不會擋到現有功能的指令）。
+
+    刻意不設 script-src / style-src / img-src / connect-src：站上大量使用 inline
+    script、onclick、Google Fonts / GSI / CDN，貿然加會直接弄壞頁面。要往嚴格走，
+    先改用 settings.CSP_REPORT_ONLY_POLICY 觀察一陣子再收斂（見下）。
+
+    也刻意不設 form-action：Chrome 會把它套用到表單送出後的轉址目標，allauth 的
+    Google 登入是 POST 後 302 到 accounts.google.com，會被擋。
+
+    - frame-ancestors：不讓別人把本站嵌進 iframe（與 XFrameOptionsMiddleware 一致，
+      這是 CSP 版本，新瀏覽器以它為準）。
+    - base-uri：擋掉注入 <base> 改寫相對網址。
+    - object-src 'none'：不允許 <object>/<embed>/<applet>。
+    """
+
+    def __init__(self, get_response):
+        from django.conf import settings
+        self.get_response = get_response
+        self.policy = getattr(settings, 'CSP_POLICY', '')
+        self.report_only = getattr(settings, 'CSP_REPORT_ONLY_POLICY', '')
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if self.policy and 'Content-Security-Policy' not in response:
+            response['Content-Security-Policy'] = self.policy
+        if self.report_only and 'Content-Security-Policy-Report-Only' not in response:
+            response['Content-Security-Policy-Report-Only'] = self.report_only
+        return response

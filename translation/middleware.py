@@ -23,6 +23,7 @@ DEFAULT_LANG = settings.LANGUAGE_CODE
 UNPREFIXED_PATHS = (
     '/api/', '/power/', '/acct/', '/static/', '/media/', '/commerce/',
     '/interaction/', '/feed_panel/', '/tablejourney/', '/sitemap', '/robots.txt',
+    '/.well-known/', '/security.txt',
 )
 
 

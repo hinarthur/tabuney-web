@@ -382,7 +382,7 @@
 
         toggleUserDropdown() {
             if (this.userDropdown) {
-                const isHidden = this.userDropdown.getAttribute('aria-hidden') === 'true';
+                const isHidden = this.userDropdown.inert;
                 if (isHidden) {
                     this.openUserDropdown();
                 } else {
@@ -394,14 +394,14 @@
         openUserDropdown() {
             if (this.userDropdown) {
                 document.dispatchEvent(new CustomEvent('header:dropdown-open', { detail: { source: 'user' } }));
-                this.userDropdown.setAttribute('aria-hidden', 'false');
+                this.userDropdown.inert = false;
                 this.userDropdown.classList.add('open');
             }
         }
 
         closeUserDropdown() {
             if (this.userDropdown) {
-                this.userDropdown.setAttribute('aria-hidden', 'true');
+                this.userDropdown.inert = true;
                 this.userDropdown.classList.remove('open');
             }
         }

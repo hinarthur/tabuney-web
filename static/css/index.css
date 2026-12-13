@@ -749,6 +749,20 @@ body:has(.main-header) {
     margin: 0 auto;
 }
 
+/* 窄屏：標題區與右側連結（All events / More articles）上下堆疊，
+   標題與副標才不會被擠在半邊；連結靠右 */
+@media (max-width: 640px) {
+    .guides-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .guides-head .guides-all {
+        align-self: flex-end;
+    }
+}
+
 /* ===== From the tabletop world：最新 3 篇文章；Ready to play：底部搜尋 CTA ===== */
 .home-world {
     max-width: 1200px;

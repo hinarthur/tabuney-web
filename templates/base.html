@@ -80,7 +80,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{% static_v 'css/theme.css' %}">
     <link rel="stylesheet" href="{% static 'css/ttoper.css' %}?v=16">
-    <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=4">
 
     {% block extrahead %}
     {% endblock extrahead %}
@@ -91,15 +91,15 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <script src="{% static 'js/theme.js' %}?v=5"></script>
-    <script src="{% static 'js/header.js' %}?v=4"></script>
-    <script src="{% static 'js/auth.js' %}?v=5"></script>
+    <script src="{% static 'js/header.js' %}?v=5"></script>
+    <script src="{% static 'js/auth.js' %}?v=6"></script>
 
     <header id="site-header">
         <div class="header-inner">
             <!-- Logo + Slogan -->
             <div class="logo-slogan">
                 <a href="{% url 'home' %}">
-                    <img src="{% static 'img/tabuney_logo.png' %}" alt="Logo" class="logo-img" width="1080" height="1080" />
+                    <img src="{% static 'img/tabuney_logo.webp' %}" alt="Logo" class="logo-img" width="160" height="160" />
                     <span class="slogan">Tabuney</span>
                     {% if beta_mode %}<span class="beta-badge">{% t "site.beta" %}</span>{% endif %}
                 </a>
@@ -131,7 +131,7 @@
                     </a>
 
                     <!-- 主題切換按鈕 -->
-                    <button id="theme-toggle" class="header-btn theme-toggle-btn theme-toggle-desktop" title="Toggle theme">
+                    <button id="theme-toggle" class="header-btn theme-toggle-btn theme-toggle-desktop" aria-label="Toggle theme" title="Toggle theme">
                         <i class="fa-solid fa-circle-half-stroke"></i>
                     </button>
 
@@ -168,7 +168,7 @@
                                 <i class="fa-solid fa-user"></i>
                                 {% endif %}
                             </button>
-                            <div class="user-dropdown" id="user-dropdown" aria-hidden="true">
+                            <div class="user-dropdown" id="user-dropdown" inert>
                                 <div class="user-info">
                                     <p class="user-name">{{ user.first_name }} {{ user.last_name }}</p>
                                     <p class="user-email">{{ user.email }}</p>
@@ -194,7 +194,7 @@
                                 data-auto_prompt="false"
                                 data-context="signin">
                             </div>
-                            <div class="user-dropdown" id="user-dropdown" aria-hidden="true" style="min-width: 10rem;">
+                            <div class="user-dropdown" id="user-dropdown" inert style="min-width: 10rem;">
                                 <div style="display: flex; justify-content: center; padding: 0.5rem;">
                                     <button type="button" id="login-btn" class="gsi-material-button" style="width: 100%;">
                                       <div class="gsi-material-button-state"></div>
@@ -223,7 +223,7 @@
         </div>
     </header>
 
-    <nav class="mobile-nav" id="mobile-nav" aria-hidden="true">
+    <nav class="mobile-nav" id="mobile-nav" inert>
         <div class="mobile-nav-inner">
 
             <!-- 主選單 -->                   
@@ -245,7 +245,7 @@
                     </a>
 
             <!-- Theme toggle -->
-            <button id="theme-toggle-mobile" class="header-btn theme-toggle-btn theme-toggle-mobile">
+            <button id="theme-toggle-mobile" class="header-btn theme-toggle-btn theme-toggle-mobile" aria-label="Toggle theme" title="Toggle theme">
                 <i class="fa-solid fa-circle-half-stroke"></i>
             </button>
 

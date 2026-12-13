@@ -309,7 +309,7 @@
     animation: slideDown 0.2s ease;
 }
 
-.user-dropdown[aria-hidden="true"] {
+.user-dropdown[inert] {
     display: none;
 }
 

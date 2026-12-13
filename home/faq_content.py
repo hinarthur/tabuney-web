@@ -12,6 +12,8 @@ FAQ_ITEMS = [
     "languages",
     "game_not_found",
     "game_suggest",
+    "events_calendar",
+    "events_accuracy",
     "free",
     "rulesbot",
     "rulesbot_difference",

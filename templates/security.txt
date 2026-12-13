@@ -1,0 +1,5 @@
+# security.txt（RFC 9116）由 Django 渲染，見 home.views.SecurityTxtView。
+Contact: mailto:info@tabuney.com
+Expires: {{ expires }}
+Preferred-Languages: en, zh
+Canonical: {{ SITE_URL }}/.well-known/security.txt

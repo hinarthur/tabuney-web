@@ -20,7 +20,7 @@ from game.legacy_views import LegacyEditionRedirect
 from game.sitemaps import EditionFlowchartSitemap, EditionSitemap
 from game.views.original_views import EditionDetailView
 from home.sitemaps import EnglishOnlySitemap, StaticViewSitemap
-from home.views import AboutView, FaqView, LlmsTxtView, RobotsView
+from home.views import AboutView, FaqView, LlmsTxtView, RobotsView, SecurityTxtView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.http import FileResponse
 import os
@@ -78,6 +78,9 @@ urlpatterns = [
     # ── SEO 端點（不加語言前綴）──
     path('robots.txt', RobotsView.as_view(), name='robots'),
     path('llms.txt', LlmsTxtView.as_view(), name='llms-txt'),
+    # RFC 9116；舊版位置 /security.txt 也提供，掃描器與研究者兩個都會試
+    path('.well-known/security.txt', SecurityTxtView.as_view(), name='security-txt'),
+    path('security.txt', SecurityTxtView.as_view()),
     # index 也要快取：它為了算每個 section 有幾頁，會跑一次各 section 的 _items()，
     # 等於每被抓一次就把所有 section 全表載入一次（曾讓 VPS worker 漲到 600MB+ 被 OOM）。
     path('sitemap.xml', cache_page(60 * 60 * 6)(sitemap_views.index), {

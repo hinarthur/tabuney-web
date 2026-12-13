@@ -165,6 +165,26 @@ class RobotsView(TemplateView):
     content_type = "text/plain"
 
 
+class SecurityTxtView(TemplateView):
+    """/.well-known/security.txt（RFC 9116）。
+
+    Expires 是必填欄位且建議不超過一年；寫死日期會在過期後變成「無效」，所以每次請求
+    動態算「現在起 300 天」，永遠有效，不需要記得每年手動更新。
+    """
+
+    template_name = "security.txt"
+    content_type = "text/plain; charset=utf-8"
+
+    def get_context_data(self, **kwargs):
+        from datetime import timedelta, timezone as dt_timezone
+        from datetime import datetime
+
+        context = super().get_context_data(**kwargs)
+        expires = datetime.now(dt_timezone.utc) + timedelta(days=300)
+        context["expires"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return context
+
+
 class LlmsTxtView(TemplateView):
     """llms.txt。跟 robots.txt 同樣走 Django：進得了版控、讀得到 SITE_URL，
     日後想加動態內容（例如近期更新的遊戲）也不用換網址。"""
