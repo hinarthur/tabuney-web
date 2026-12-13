@@ -743,6 +743,12 @@ body:has(.main-header) {
     }
 }
 
+/* ===== Upcoming Events：即將舉行的活動，清單樣式沿用 events.css 的 .ev-list ===== */
+.home-events {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
 /* ===== From the tabletop world：最新 3 篇文章；Ready to play：底部搜尋 CTA ===== */
 .home-world {
     max-width: 1200px;
@@ -948,6 +954,7 @@ body:has(.main-header) footer {
 .home-guides,
 .home-overview,
 .home-learn,
+.home-events,
 .home-world,
 .home-cta {
     --band-bg: transparent;
@@ -960,6 +967,7 @@ body:has(.main-header) footer {
 .home-guides::before,
 .home-overview::before,
 .home-learn::before,
+.home-events::before,
 .home-world::before {
     content: '';
     position: absolute;
@@ -975,10 +983,12 @@ body:has(.main-header) footer {
 .home-guides { --band-bg: var(--home-popular-bg); }
 .home-overview { --band-bg: var(--home-flowchart-bg); }
 .home-learn { --band-bg: var(--home-features-bg); }
+.home-events { --band-bg: var(--home-events-bg); }
 .home-world { --band-bg: var(--home-news-bg); }
 
 .home-guides,
 .home-learn,
+.home-events,
 .home-world {
     padding-block: calc(var(--home-gap) / 2);
 }
@@ -987,6 +997,7 @@ body:has(.main-header) footer {
     .home-guides,
     .home-overview,
     .home-learn,
+    .home-events,
     .home-world,
     .home-cta {
         --home-gap: 58px;

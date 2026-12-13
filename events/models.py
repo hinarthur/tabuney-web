@@ -106,6 +106,7 @@ class MilestoneType(models.TextChoices):
     REGISTRATION_OPEN = "registration_open", "開放報名"
     REGISTRATION_CLOSE = "registration_close", "報名截止"
     SUBMISSION_DEADLINE = "submission_deadline", "作品提交截止"
+    TICKET_SALE_OPEN = "ticket_sale_open", "門票開售"
     EARLY_BIRD_DEADLINE = "early_bird_deadline", "早鳥截止"
     JUDGING = "judging", "評審"
     FINALISTS_ANNOUNCED = "finalists_announced", "入圍公布"

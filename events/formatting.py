@@ -76,6 +76,13 @@ def range_text(start, end, lang):
     """日期區間；任一端可為 None（只知道開始或只知道結束）。"""
     if start and end and end != start:
         same_year = start.year == end.year
+        if _lang(lang) in _CJK:
+            # 中日文年份習慣放最前面：2027年1月15日 – 17日／2027年1月15日 – 2月2日
+            if not same_year:
+                return f"{day_text(start, lang)} – {day_text(end, lang)}"
+            if start.month == end.month:
+                return f"{day_text(start, lang)} – {end.day}日"
+            return f"{day_text(start, lang)} – {day_text(end, lang, with_year=False)}"
         return f"{day_text(start, lang, with_year=not same_year)} – {day_text(end, lang)}"
     d = start or end
     return day_text(d, lang) if d else ""

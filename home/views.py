@@ -38,6 +38,7 @@ class HomeView(TemplateView):
 
         context = super().get_context_data(**kwargs)
         context['guide_editions'] = random_flowchart_editions(4)
+        context['upcoming_events'] = self._upcoming_events(getattr(self.request, 'lang', 'en'))
         context['news_works'] = self._latest_works(getattr(self.request, 'lang', 'en'))
         context['hero_flow'] = self._hero_flow(getattr(self.request, 'lang', 'en'))
         return context
@@ -56,6 +57,25 @@ class HomeView(TemplateView):
             if data is not None:
                 cache.set(key, data, 600)
         return data
+
+    @staticmethod
+    def _upcoming_events(lang, limit=5):
+        """首頁「Upcoming Events」：今天之後、日期已定的活動前幾筆。
+        子日期（報名截止等）和進行中的活動不列，那些留給活動頁。"""
+        from django.core.cache import cache
+        from django.utils import timezone
+        from events import selectors as event_sel
+
+        # 快取依語言與日期分開：隔天一定重算，不會多顯示已結束的活動。
+        # 後台改了活動最多 10 分鐘後才會反映到首頁。
+        today = timezone.localdate()
+        key = f'home_upcoming_events:{lang}:{today.isoformat()}:{limit}'
+        items = cache.get(key)
+        if items is None:
+            data = event_sel.upcoming_items(lang, today=today)
+            items = [item for _, _, month in data.months for item in month if item.kind == 'event'][:limit]
+            cache.set(key, items, 600)
+        return items
 
     @staticmethod
     def _latest_works(lang, limit=3):

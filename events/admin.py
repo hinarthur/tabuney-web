@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -7,6 +8,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 
 from . import review as er
+from .selectors import country_name
 from .models import (
     Event, EventBookmark, EventEntity, EventGame, EventMilestone,
     EventMilestonePublication, EventPublication, EventReview, EventSeries,
@@ -77,12 +79,53 @@ class EventReviewStatusFilter(admin.SimpleListFilter):
         return er.filter_by_state(queryset, value)
 
 
+class EventCountryFilter(admin.SimpleListFilter):
+    """
+    國家代碼篩選，選項後面附數量（「DE 德國（6）」），數量大的排前面。
+
+    數量是全部草稿的總數，不隨其他篩選條件變動（Django 4.2 沒有內建 facets，
+    要跟著變動就得為每個選項再跑一次帶篩選的 count）。
+    """
+    title = "國家"
+    parameter_name = "cc"
+
+    NONE = "__none__"
+
+    def lookups(self, request, model_admin):
+        rows = (
+            model_admin.model._default_manager.order_by()
+            .values("country_code").annotate(n=Count("id"))
+        )
+        counts = {}
+        for row in rows:
+            code = (row["country_code"] or "").strip().upper()
+            counts[code] = counts.get(code, 0) + row["n"]
+        options = []
+        for code, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+            if not code:
+                options.append((self.NONE, f"（未填）（{n}）"))
+                continue
+            name = country_name(code, "zh")
+            label = f"{code} {name}" if name and name != code else code
+            options.append((code, f"{label}（{n}）"))
+        return options
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        if value == self.NONE:
+            return queryset.filter(country_code="")
+        return queryset.filter(country_code__iexact=value)
+
+
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     change_form_template = "admin/events/event/change_form.html"
-    list_display = ("title", "event_type", "event_subtype", "start_date", "end_date", "date_precision",
-                    "schedule_status", "country_code", "importance", "review_status")
-    list_filter = (EventReviewStatusFilter, "event_type", "event_subtype", "schedule_status", "date_precision", "is_online")
+    list_display = ("title", "event_type", "event_subtype", "start_date", "end_date",
+                    "schedule_status", "country_code", "review_status")
+    list_filter = (EventReviewStatusFilter, "event_type", EventCountryFilter, "event_subtype",
+                   "schedule_status", "date_precision", "is_online")
     search_fields = ("title", "city", "venue", "slug")
     date_hierarchy = "start_date"
     autocomplete_fields = ("series",)

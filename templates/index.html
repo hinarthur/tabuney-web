@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load translate_tags %}
+{% load translate_tags static_v %}
 {# title 與頁面 h1 共用同一個 slogan key，六種語言自動對齊 #}
 {% block title %}{% t "seo.index.title" %} - Tabuney{% endblock title %}
 {% block meta_description %}{% t "seo.index.description" %}{% endblock meta_description %}
@@ -12,8 +12,10 @@
 
 {% block extrahead %}
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="{% static 'css/index.css' %}?v=33">
+<link rel="stylesheet" href="{% static 'css/index.css' %}?v=34">
 <link rel="stylesheet" href="{% static 'css/faq.css' %}?v=6">
+{# Upcoming Events 區塊沿用活動頁的清單樣式 #}
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
 {% endblock extrahead %}
 
 {% block content %}
@@ -184,6 +186,21 @@
         </div>
     </div>
 </section>
+
+{% if upcoming_events %}
+<section class="home-events" aria-labelledby="events-title">
+    <div class="guides-head">
+        <div>
+            <h2 id="events-title">{% t "home.events.title" %}</h2>
+            <p class="guides-sub">{% t "home.events.subtitle" %}</p>
+        </div>
+        <a class="guides-all" href="{% url 'events:upcoming' %}">{% t "home.events.more" %} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="ev-list ev-list--always">
+        {% for item in upcoming_events %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+</section>
+{% endif %}
 
 <section class="home-world" aria-labelledby="world-title">
     <div class="guides-head">

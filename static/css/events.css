@@ -12,6 +12,13 @@
     margin: 0 0 12px;
 }
 
+.ev-lead {
+    margin: 0 0 16px;
+    color: var(--color-text-minor);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
 /* ── 標頭 ── */
 .ev-nav {
     display: flex;

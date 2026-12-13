@@ -1132,3 +1132,61 @@ class DashboardPageVisitTests(TestCase):
         self.assertEqual(all_page_visit_insights()["events"]["label"], "活動月曆")
         self.assertEqual(all_page_visit_insights()["events"]["summary"]["total"], 2)
         self.assertEqual(before, 0)
+
+
+class AdminListCountryFilterTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Tribe.objects.get_or_create(pk=1, defaults={"language": "en", "name": "English"})
+        cls.admin = User.objects.create_superuser("boss_cc", password="pw")
+        for i, cc in enumerate(["DE", "DE", "de", "FR", ""]):
+            Event.objects.create(
+                event_type="convention", title=f"Con {i}", country_code=cc,
+                start_date=dt.date(2027, 3, 1 + i),
+            )
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def _list(self, **params):
+        params.setdefault("review", "all")
+        return self.client.get(reverse("admin:events_event_changelist"), params)
+
+    def test_hides_precision_and_importance_columns(self):
+        body = self._list().content.decode()
+        head = body.split("<thead>")[1].split("</thead>")[0]
+        self.assertNotIn("Date precision", head)
+        self.assertNotIn("Importance", head)
+        self.assertIn("Country code", head)
+
+    def test_country_filter_options_show_counts(self):
+        body = self._list().content.decode()
+        self.assertIn("DE 德國（3）", body)       # 大小寫合併計算
+        self.assertIn("FR 法國（1）", body)
+        self.assertIn("（未填）（1）", body)
+        self.assertLess(body.index("DE 德國（3）"), body.index("FR 法國（1）"))  # 數量大的在前
+
+    def test_country_filter_applies(self):
+        body = self._list(cc="DE").content.decode()
+        for t in ("Con 0", "Con 1", "Con 2"):
+            self.assertIn(t, body)
+        self.assertNotIn("Con 3", body)
+        body = self._list(cc="__none__").content.decode()
+        self.assertIn("Con 4", body)
+        self.assertNotIn("Con 0", body)
+
+
+class TicketSaleMilestoneTests(TestCase):
+    def test_ticket_sale_open_in_choices_and_has_six_languages(self):
+        from events.models import MilestoneType
+        from events.ui_strings import STRINGS
+        self.assertIn("ticket_sale_open", MilestoneType.values)
+        self.assertEqual(
+            set(STRINGS["events.milestone.ticket_sale_open"]), {"en", "zh", "ja", "de", "fr", "es"})
+
+    def test_ticket_sale_open_shows_on_calendar(self):
+        # 測試資料庫沒有載入譯文，{% t %} 會直接輸出 key，所以用 key 確認有被渲染
+        ev = _pub("Spiel", dt.date(2027, 10, 7), slug="spiel-tix")
+        _ms(ev, dt.date(2027, 6, 1), "ticket_sale_open")
+        body = self.client.get("/events/?month=2027-06").content.decode()
+        self.assertIn("events.milestone.ticket_sale_open", body)

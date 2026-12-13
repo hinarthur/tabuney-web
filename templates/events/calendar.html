@@ -1,14 +1,15 @@
 {% extends 'base.html' %}
 {% load static static_v translate_tags %}
 
-{% block title %}{% t "events.title" %} – {{ month_title }} - Tabuney{% endblock title %}
+{# SEO 標題與描述刻意不帶月份，各月份頁保持同一主題 #}
+{% block title %}{% t "events.seo.title" %} | Tabuney{% endblock title %}
 {% block canonical %}{{ canonical }}{% endblock canonical %}
 {% block robots %}{% if noindex %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock robots %}
-{% block meta_description %}{% t "events.meta.description" %}{% endblock meta_description %}
-{% block og_title %}{% t "events.title" %} – {{ month_title }}{% endblock og_title %}
-{% block og_description %}{% t "events.meta.description" %}{% endblock og_description %}
-{% block twitter_title %}{% t "events.title" %} – {{ month_title }}{% endblock twitter_title %}
-{% block twitter_description %}{% t "events.meta.description" %}{% endblock twitter_description %}
+{% block meta_description %}{% t "events.seo.description" %}{% endblock meta_description %}
+{% block og_title %}{% t "events.seo.title" %}{% endblock og_title %}
+{% block og_description %}{% t "events.seo.description" %}{% endblock og_description %}
+{% block twitter_title %}{% t "events.seo.title" %}{% endblock twitter_title %}
+{% block twitter_description %}{% t "events.seo.description" %}{% endblock twitter_description %}
 
 {% block extrahead %}
 <link rel="stylesheet" href="{% static_v 'css/events.css' %}">
@@ -18,6 +19,7 @@
 <div class="container ev-page ev-view-{{ view|default:'auto' }}">
   <header class="ev-head">
     <h1 class="ev-title">{% t "events.title" %}</h1>
+    <p class="ev-lead">{% t "events.meta.description" %}</p>
     <div class="ev-nav">
       {% if prev_url %}<a class="ev-btn" href="{{ prev_url }}" rel="prev" aria-label="{% t 'events.nav.prev' as prev_label %}{{ prev_label|force_escape }}">‹</a>{% endif %}
       <h2 class="ev-month">{{ month_title }}</h2>
