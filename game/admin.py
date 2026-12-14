@@ -2282,7 +2282,30 @@ class RulebookAdmin(admin.ModelAdmin):
         index_to_qdrant,
         diagnose_qdrant,
         delete_from_qdrant,
+        "delete_local_pdf",
     ]
+
+    @admin.action(description="🗑️ 刪除本地 PDF 檔（保留 Rulebook 紀錄與文字）")
+    def delete_local_pdf(self, request, queryset):
+        # 只刪磁碟上的檔案並清空 file 欄位；用 update() 而非 save()，
+        # 不會動 updated_at，所以不會讓 delta sync 把這筆當成有變動。
+        deleted = skipped = 0
+        for rb in queryset:
+            if not rb.file:
+                skipped += 1
+                continue
+            name = rb.file.name
+            try:
+                rb.file.storage.delete(name)  # 檔案不存在時不會報錯
+            except Exception as e:
+                self.message_user(request, f"❌ {rb.title}: {e}", messages.ERROR)
+                continue
+            Rulebook.objects.filter(pk=rb.pk).update(file="")
+            deleted += 1
+        self.message_user(
+            request,
+            f"已刪除 {deleted} 個本地 PDF，略過 {skipped} 筆（本來就沒有檔案）。",
+        )
 
     @admin.action(description="📝 建立空白 Flowchart（不生成內容）")
     def create_empty_flowchart(self, request, queryset):

@@ -1,0 +1,6 @@
+{% comment %}
+大類圖示。用法：{% include "events/partials/type_icon.html" with t=item.event_type %}
+顏色由 events.css 的 .ev-type--<大類> 提供（變數在 theme.css 的 --event-type-*）。
+圖示本身不帶文字，所以只當輔助：顏色不是唯一的辨識方式，形狀不同。
+{% endcomment %}
+<i class="ev-type-icon ev-type--{{ t }} {% if t == 'convention' %}fa-regular fa-calendar-days{% elif t == 'contest' %}fa-solid fa-trophy{% elif t == 'training' %}fa-solid fa-book-open{% elif t == 'product' %}fa-solid fa-box-open{% elif t == 'award' %}fa-solid fa-award{% else %}fa-solid fa-ticket{% endif %}" aria-hidden="true"></i>

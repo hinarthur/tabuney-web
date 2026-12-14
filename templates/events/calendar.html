@@ -35,7 +35,7 @@
     <nav class="ev-filters">
       {% for t_value, t_url in type_filters %}
         <a class="ev-chip{% if t_value == event_type %} is-active{% endif %}" href="{{ t_url }}" rel="nofollow">
-          {% if t_value %}{% t "events.type."|add:t_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+          {% if t_value %}{% include "events/partials/type_icon.html" with t=t_value %} {% t "events.type."|add:t_value %}{% else %}{% t "events.filter.all" %}{% endif %}
         </a>
       {% endfor %}
     </nav>

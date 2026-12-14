@@ -2,7 +2,7 @@
 ISO-3166 國家代碼 → 站上各語言的國家名稱。
 
 由 `python manage.py build_country_names` 用 PyICU 產生，不要手改；
-要調整名稱請改產生器或重跑。VPS 只查這張表，不需要 PyICU。
+要調整名稱請改產生器的 OVERRIDES 再重跑。VPS 只查這張表，不需要 PyICU。
 """
 
 COUNTRY_NAMES = {'AD': {'de': 'Andorra', 'en': 'Andorra', 'es': 'Andorra', 'fr': 'Andorre', 'ja': 'アンドラ', 'zh': '安道爾'},
@@ -236,12 +236,7 @@ COUNTRY_NAMES = {'AD': {'de': 'Andorra', 'en': 'Andorra', 'es': 'Andorra', 'fr':
         'ja': 'ギニアビサウ',
         'zh': '幾內亞比索'},
  'GY': {'de': 'Guyana', 'en': 'Guyana', 'es': 'Guyana', 'fr': 'Guyana', 'ja': 'ガイアナ', 'zh': '蓋亞那'},
- 'HK': {'de': 'Sonderverwaltungsregion Hongkong',
-        'en': 'Hong Kong SAR China',
-        'es': 'RAE de Hong Kong (China)',
-        'fr': 'R.A.S. chinoise de Hong Kong',
-        'ja': '中華人民共和国香港特別行政区',
-        'zh': '中國香港特別行政區'},
+ 'HK': {'de': 'Hongkong', 'en': 'Hong Kong', 'es': 'Hong Kong', 'fr': 'Hong Kong', 'ja': '香港', 'zh': '香港'},
  'HM': {'de': 'Heard und McDonaldinseln',
         'en': 'Heard & McDonald Islands',
         'es': 'Islas Heard y McDonald',
@@ -350,12 +345,7 @@ COUNTRY_NAMES = {'AD': {'de': 'Andorra', 'en': 'Andorra', 'es': 'Andorra', 'fr':
         'ja': 'ミャンマー (ビルマ)',
         'zh': '緬甸'},
  'MN': {'de': 'Mongolei', 'en': 'Mongolia', 'es': 'Mongolia', 'fr': 'Mongolie', 'ja': 'モンゴル', 'zh': '蒙古'},
- 'MO': {'de': 'Sonderverwaltungsregion Macau',
-        'en': 'Macao SAR China',
-        'es': 'RAE de Macao (China)',
-        'fr': 'R.A.S. chinoise de Macao',
-        'ja': '中華人民共和国マカオ特別行政区',
-        'zh': '中國澳門特別行政區'},
+ 'MO': {'de': 'Macau', 'en': 'Macao', 'es': 'Macao', 'fr': 'Macao', 'ja': 'マカオ', 'zh': '澳門'},
  'MP': {'de': 'Nördliche Marianen',
         'en': 'Northern Mariana Islands',
         'es': 'Islas Marianas del Norte',

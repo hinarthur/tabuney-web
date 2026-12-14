@@ -76,6 +76,8 @@
     border-color: var(--color-primary);
     color: var(--color-on-primary);
 }
+/* 選中的晶片是主色實心底，彩色圖示會看不清楚，改跟著文字色 */
+.ev-chip.is-active .ev-type-icon { color: inherit; }
 
 .ev-empty {
     color: var(--color-text-minor);
@@ -154,6 +156,15 @@
 .ev-cell .ev-item--event:hover { background: var(--overlay-hover); }
 .ev-dot { color: var(--color-secondary); margin-right: 2px; }
 
+/* 大類圖示：顏色走 theme.css 的 --event-type-*，圖示字型由 base.html 載入的 Font Awesome 提供 */
+.ev-type-icon { margin-right: 3px; font-size: 0.85em; }
+.ev-type--convention { color: var(--event-type-convention); }
+.ev-type--contest { color: var(--event-type-contest); }
+.ev-type--training { color: var(--event-type-training); }
+.ev-type--product { color: var(--event-type-product); }
+.ev-type--award { color: var(--event-type-award); }
+.ev-type--other { color: var(--event-type-other); }
+
 .ev-more summary {
     font-size: 0.75rem;
     color: var(--color-link);
@@ -162,6 +173,8 @@
     list-style: none;
 }
 .ev-more summary::-webkit-details-marker { display: none; }
+/* 展開後把「+N」藏起來：多出來的項目已經直接列在下面，不需要再收合 */
+.ev-more[open] > summary { display: none; }
 
 /* ── 清單 ── */
 .ev-list {

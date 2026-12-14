@@ -22,7 +22,7 @@
 
   <header class="ev-detail-head">
     <p class="ev-item-meta">
-      <span class="ev-tag">{% t type_key %}</span>
+      <span class="ev-tag">{% include "events/partials/type_icon.html" with t=pub.event_type %} {% t type_key %}</span>
       {% if subtype_key %}<span class="ev-tag">{% t subtype_key %}</span>{% endif %}
       {% if show_status %}<span class="ev-tag ev-tag--status">{% t status_key %}</span>{% endif %}
       {% if series_name %}<span><span class="ev-minor">{% t "events.detail.series" %}</span> {{ series_name }}</span>{% endif %}

@@ -15,6 +15,13 @@ from django.core.management.base import BaseCommand, CommandError
 # 站上語言 → ICU locale。站上的 zh 是繁體。
 ICU_LOCALES = {"en": "en", "zh": "zh_Hant", "ja": "ja", "de": "de", "fr": "fr", "es": "es"}
 
+# 覆蓋 ICU 的名稱：{國家代碼: {語言: 名稱}}。ICU 的繁體中文用官方全稱（「中國香港特別行政區」），
+# 站上各語言一律用簡稱（不帶「特別行政區」）。要調整任何名稱就加在這裡，重跑產生器不會被洗掉。
+OVERRIDES = {
+    "HK": {"en": "Hong Kong", "zh": "香港", "ja": "香港", "de": "Hongkong", "fr": "Hong Kong", "es": "Hong Kong"},
+    "MO": {"en": "Macao", "zh": "澳門", "ja": "マカオ", "de": "Macau", "fr": "Macao", "es": "Macao"},
+}
+
 OUTPUT = Path(__file__).resolve().parents[2] / "country_names.py"
 
 
@@ -39,13 +46,16 @@ class Command(BaseCommand):
             names = {lang: region.getDisplayCountry(icu.Locale(ICU_LOCALES[lang])) for lang in site_langs}
             # ICU 沒有名稱時會回代碼本身，這種就不收
             if names["en"] and names["en"] != cc:
-                table[cc] = names
+                table[cc] = {**names, **OVERRIDES.get(cc, {})}
+        unknown = set(OVERRIDES) - set(table)
+        if unknown:
+            raise CommandError(f"OVERRIDES 有不存在的國家代碼：{sorted(unknown)}")
 
         header = (
             '"""\n'
             "ISO-3166 國家代碼 → 站上各語言的國家名稱。\n\n"
             "由 `python manage.py build_country_names` 用 PyICU 產生，不要手改；\n"
-            "要調整名稱請改產生器或重跑。VPS 只查這張表，不需要 PyICU。\n"
+            "要調整名稱請改產生器的 OVERRIDES 再重跑。VPS 只查這張表，不需要 PyICU。\n"
             '"""\n\n'
         )
         body = "COUNTRY_NAMES = " + pprint.pformat(table, width=120, sort_dicts=True) + "\n"

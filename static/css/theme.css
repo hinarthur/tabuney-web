@@ -79,6 +79,15 @@
     --color-success: #2F9E44;
     --color-error: #D9363E;
 
+    /* 活動大類圖示色（events app）。順序固定、不循環；圖示形狀不同，顏色只是輔助。
+       淺色下黃／青／粉對白底不足 3:1，所以圖示一律搭配文字標籤或標題，不單靠顏色。 */
+    --event-type-convention: #2a78d6;
+    --event-type-contest: #eb6834;
+    --event-type-training: #1baf7a;
+    --event-type-product: #eda100;
+    --event-type-award: #e87ba4;
+    --event-type-other: #898781;
+
 
     /* --------------------------------------------------------
        General UI
@@ -516,6 +525,13 @@
     /* 表單送出結果（回饋、問卷） */
     --color-success: #69C47F;
     --color-error: #F07178;
+
+    --event-type-convention: #3987e5;
+    --event-type-contest: #d95926;
+    --event-type-training: #199e70;
+    --event-type-product: #c98500;
+    --event-type-award: #d55181;
+    --event-type-other: #9a9890;
 
 
     /* --------------------------------------------------------

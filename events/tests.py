@@ -1190,3 +1190,50 @@ class TicketSaleMilestoneTests(TestCase):
         _ms(ev, dt.date(2027, 6, 1), "ticket_sale_open")
         body = self.client.get("/events/?month=2027-06").content.decode()
         self.assertIn("events.milestone.ticket_sale_open", body)
+
+
+class TypeIconTests(TestCase):
+    ICONS = {
+        "convention": "fa-regular fa-calendar-days",
+        "contest": "fa-solid fa-trophy",
+        "training": "fa-solid fa-book-open",
+        "product": "fa-solid fa-box-open",
+        "award": "fa-solid fa-award",
+        "other": "fa-solid fa-ticket",
+    }
+
+    def test_each_category_has_its_icon_and_color_class(self):
+        from django.template.loader import render_to_string
+        for t, icon in self.ICONS.items():
+            html = render_to_string("events/partials/type_icon.html", {"t": t})
+            self.assertIn(icon, html)
+            self.assertIn(f"ev-type--{t}", html)
+
+    def test_all_event_types_covered_and_colored_in_theme(self):
+        from events.models import EventType
+        css = open("static/css/theme.css", encoding="utf-8").read()
+        self.assertEqual(set(self.ICONS), set(EventType.values))
+        for t in EventType.values:
+            # 淺色與深色主題各定義一次
+            self.assertEqual(css.count(f"--event-type-{t}:"), 2, t)
+
+    def test_pages_render_icons_without_cookie(self):
+        _pub("Spiel", dt.date(2027, 10, 7), slug="spiel-icon")
+        for url in ("/events/?month=2027-10", "/events/?month=2027-10&view=list",
+                    "/events/upcoming/?months=24", "/events/spiel-icon/"):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertContains(r, "fa-calendar-days", msg_prefix=url)
+            self.assertFalse(r.cookies)
+
+
+class CountryNameOverrideTests(TestCase):
+    def test_hk_and_mo_use_short_names_in_every_language(self):
+        from events.selectors import country_name
+        hk = {"en": "Hong Kong", "zh": "香港", "ja": "香港", "de": "Hongkong", "fr": "Hong Kong", "es": "Hong Kong"}
+        mo = {"en": "Macao", "zh": "澳門", "ja": "マカオ", "de": "Macau", "fr": "Macao", "es": "Macao"}
+        for lang, name in hk.items():
+            self.assertEqual(country_name("HK", lang), name, lang)
+        for lang, name in mo.items():
+            self.assertEqual(country_name("mo", lang), name, lang)
+        self.assertEqual(country_name("DE", "zh"), "德國")   # 其他國家不受影響
