@@ -27,6 +27,7 @@
       {% if today_url %}<a class="ev-btn ev-btn--text" href="{{ today_url }}">{% t "events.nav.today" %}</a>{% endif %}
       <span class="ev-switch">
         <a class="ev-btn ev-btn--text" href="{% url 'events:upcoming' %}">{% t "events.nav.upcoming" %}</a>
+        <a class="ev-btn ev-btn--text" href="{% url 'events:map' %}">{% t "events.nav.map" %}</a>
         <a class="ev-btn ev-btn--text{% if view == 'grid' %} is-active{% endif %}" href="{{ grid_url }}" rel="nofollow">{% t "events.view.grid" %}</a>
         <a class="ev-btn ev-btn--text{% if view == 'list' %} is-active{% endif %}" href="{{ list_url }}" rel="nofollow">{% t "events.view.list" %}</a>
       </span>

@@ -379,6 +379,109 @@ def upcoming_items(lang, today=None, months=6, event_type=None, event_subtype=No
     )
 
 
+# ─── 地圖 ──────────────────────────────────────────
+
+MAP_DAYS = (7, 14, 30)      # 地圖可選的範圍天數；上限刻意限制，點太多也看不清楚
+MAP_DEFAULT_DAYS = 30
+
+
+def range_items(start, end, lang, event_type=None, event_subtype=None):
+    """
+    [start, end]（含）內的所有項目，依日期排序，日期未定的排最後：
+    日精度的活動（含已開始仍在進行的）、日精度的子日期、以及期間與範圍有交集的月／季／年精度項目。
+    規則與 month_items / upcoming_items 一致（類型篩選、比賽與募資只靠子日期、單日活動當天的子日期去重）。
+    """
+    pubs = EventPublication.objects.live()
+    milestones = (
+        EventMilestonePublication.objects
+        .filter(is_live=True, publication__is_live=True)
+        .select_related("publication")
+    )
+    pubs, milestones = _filter_type(pubs, milestones, event_type, event_subtype)
+    pubs = _hide_long_spans(
+        pubs.annotate(_s=Coalesce("start_date", "end_date"), _e=Coalesce("end_date", "start_date"))
+    )
+
+    events = []
+    for p in pubs.filter(date_precision=DAY, _s__lte=end, _e__gte=start).order_by("_s", "id"):
+        item = _event_item(p, lang)
+        item.date_text = fmt.range_text(item.start, item.end, lang)
+        events.append(item)
+    ms_items = []
+    for m in milestones.filter(date_precision=DAY, date__range=(start, end)).order_by("date", "id"):
+        item = _milestone_item(m, lang)
+        item.date_text = fmt.day_text(m.date, lang)
+        ms_items.append(item)
+    ms_items = _drop_same_day_milestones(events, ms_items)
+    dated = sorted(
+        [(i.start or i.end, 0, i) for i in events] + [(i.start, 1, i) for i in ms_items],
+        key=lambda t: (t[0], t[1]),
+    )
+
+    # 日期未定：期間涵蓋的月份與範圍涵蓋的月份有交集
+    range_months = set()
+    d = start.replace(day=1)
+    while d <= end:
+        range_months.add((d.year, d.month))
+        d = (d + dt.timedelta(days=32)).replace(day=1)
+    year_ago = start.replace(year=start.year - 1)
+    undated = []
+    for p in pubs.exclude(date_precision=DAY).filter(_s__gt=year_ago, _s__lte=end).order_by("_s", "id"):
+        if range_months & set(fmt.period_months(p._s, p.date_precision)):
+            item = _event_item(p, lang)
+            item.date_text = fmt.period_text(p._s, p.date_precision, lang)
+            undated.append((p._s, PRECISION_RANK[p.date_precision], item))
+    for m in milestones.exclude(date_precision=DAY).filter(date__gt=year_ago, date__lte=end).order_by("date", "id"):
+        if range_months & set(fmt.period_months(m.date, m.date_precision)):
+            item = _milestone_item(m, lang)
+            item.date_text = fmt.period_text(m.date, m.date_precision, lang)
+            undated.append((m.date, PRECISION_RANK[m.date_precision], item))
+    undated.sort(key=lambda t: (t[0], t[1]))
+    return [i for _, _, i in dated] + [i for _, _, i in undated]
+
+
+def locate(content):
+    """
+    活動在地圖上的位置：(緯度, 經度, 是否約略) 或 None。
+    有經緯度就用精確位置；否則退回國家中心點，再不行用 region（ISO-3166 alpha-3）對應的國家。
+    """
+    from .country_centroids import CENTROIDS, REGION_TO_COUNTRY
+
+    try:
+        lat, lng = float(content.get("latitude")), float(content.get("longitude"))
+        if -90 <= lat <= 90 and -180 <= lng <= 180:
+            return lat, lng, False
+    except (TypeError, ValueError):
+        pass
+    for code in ((content.get("country_code") or "").strip().upper(),
+                 REGION_TO_COUNTRY.get((content.get("region") or "").strip().upper(), "")):
+        if code in CENTROIDS:
+            lat, lng = CENTROIDS[code]
+            return lat, lng, True
+    return None
+
+
+def map_points(items):
+    """
+    把項目放上地圖：座標相同的合併成一個點（同一場館、或同一國家的約略位置）。
+    回傳 (points, unlocated)；point = {"id", "lat", "lng", "approx", "items"}。
+    純線上或完全沒有地點資料的項目進 unlocated。
+    """
+    points, order, unlocated = {}, [], []
+    for item in items:
+        loc = locate(item.pub.content or {})
+        if loc is None:
+            unlocated.append(item)
+            continue
+        lat, lng, approx = loc
+        key = (round(lat, 4), round(lng, 4), approx)
+        if key not in points:
+            points[key] = {"id": f"p{len(order)}", "lat": lat, "lng": lng, "approx": approx, "items": []}
+            order.append(key)
+        points[key]["items"].append(item)
+    return [points[k] for k in order], unlocated
+
+
 # ─── 詳情頁 ────────────────────────────────────────
 
 def live_publication(slug):

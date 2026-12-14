@@ -18,7 +18,7 @@
 
 {% block content %}
 <article class="container ev-page ev-detail">
-  <p><a class="ev-back" href="{{ back_url }}">‹ {% if back_kind == "upcoming" %}{% t "events.detail.back_upcoming" %}{% else %}{% t "events.detail.back" %}{% endif %}</a></p>
+  <p><a class="ev-back" href="{{ back_url }}">‹ {% if back_kind == "upcoming" %}{% t "events.detail.back_upcoming" %}{% elif back_kind == "map" %}{% t "events.detail.back_map" %}{% else %}{% t "events.detail.back" %}{% endif %}</a></p>
 
   <header class="ev-detail-head">
     <p class="ev-item-meta">

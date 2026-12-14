@@ -446,6 +446,9 @@ else:
 # canonical / OG / sitemap 用的正式網域。nginx 會把 ttoper.com 301 到這裡，
 # 所以對外露出的絕對網址一律用 tabuney.com。
 SITE_URL = os.getenv("SITE_URL", SITE_BASE_URL if DEBUG else "https://tabuney.com").rstrip("/")
+
+# 活動地圖的底圖樣式（MapLibre style JSON，OpenFreeMap：免金鑰、不設 cookie）。要自架圖磚時改這個網址。
+EVENTS_MAP_STYLE_URL = os.getenv("EVENTS_MAP_STYLE_URL", "https://tiles.openfreemap.org/styles/liberty")
     
 # =============================================================================
 # Qdrant 設定

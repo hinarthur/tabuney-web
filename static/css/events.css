@@ -317,3 +317,160 @@ h1.ev-item--cancelled { text-decoration: line-through; color: var(--color-text-n
 /* 第二排：子類篩選 */
 .ev-filters--sub { margin-top: -8px; padding-left: 14px; border-left: 2px solid var(--border-subtle); }
 .ev-chip--sub { font-size: 0.8rem; padding: 3px 10px; }
+
+/* ── 地圖頁 ── */
+.ev-month--range { min-width: 0; }
+.ev-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.ev-range-form { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 0.85rem; color: var(--color-text-minor); }
+.ev-range-form label { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.ev-range-form input[type="date"],
+.ev-range-form .ev-btn {
+    box-sizing: border-box;
+    font-family: inherit;   /* 表單元件預設不繼承字型，中文會落到有襯線的系統字型 */
+}
+.ev-range-form input[type="date"] {
+    box-sizing: border-box;
+    font-size: 0.9rem;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--color-bg-popup);
+    color: var(--color-text-main);
+}
+/* 日期選擇器的彈出月曆是瀏覽器原生的，要告訴瀏覽器目前主題才會跟著變深色 */
+:root[data-theme="dark"] .ev-range-form input[type="date"] { color-scheme: dark; }
+:root[data-theme="default"] .ev-range-form input[type="date"] { color-scheme: light; }
+.ev-map {
+    height: 560px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
+    z-index: 0;
+}
+.ev-map-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 24px; font-size: 0.85rem; color: var(--color-text-minor); }
+/* 圖釘：水滴形，顏色＝大類（--event-type-*），圖示與清單的 type_icon 一致；約略位置用虛線外框＋較淡 */
+.ev-pin-wrap { background: none; border: 0; }
+.ev-pin {
+    --pin: var(--event-type-other);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    background: var(--pin);
+    border: 2px solid var(--color-bg-popup);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    color: var(--color-on-primary);
+}
+.ev-pin i { transform: rotate(45deg); font-size: 0.85rem; }
+.ev-pin--convention { --pin: var(--event-type-convention); }
+.ev-pin--contest { --pin: var(--event-type-contest); }
+.ev-pin--training { --pin: var(--event-type-training); }
+.ev-pin--product { --pin: var(--event-type-product); }
+.ev-pin--award { --pin: var(--event-type-award); }
+.ev-pin--other { --pin: var(--event-type-other); }
+.ev-pin--mixed { --pin: var(--color-text-minor); }
+.ev-pin--approx {
+    background: color-mix(in srgb, var(--pin) 55%, var(--color-bg-popup));
+    border: 2px dashed var(--pin);
+    color: var(--color-text-main);
+}
+.ev-pin-count {
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--color-text-main);
+    color: var(--color-bg-popup);
+    font-size: 0.7rem;
+    line-height: 18px;
+    text-align: center;
+}
+.ev-pin--sample { display: inline-flex; width: 16px; height: 16px; border-width: 1px; vertical-align: -3px; box-shadow: none; }
+.ev-pin--sample i { display: none; }
+/* 圖例的約略樣本只留虛線框、不填色 */
+.ev-pin--sample.ev-pin--approx { background: transparent; border-width: 2px; }
+.ev-map-approx { margin: 0 0 8px; font-size: 0.8rem; color: var(--color-text-minor); }
+/* 深色模式的底圖：OpenFreeMap 沒有深色樣式，所以只對底圖圖層（.leaflet-gl-layer）做反相；
+   圖釘、popup、控制項是獨立元素，不受影響。hue-rotate 把反相後偏掉的色相轉回來，水域仍是藍的。 */
+:root[data-theme="dark"] .ev-map .leaflet-gl-layer {
+    filter: invert(1) hue-rotate(180deg) brightness(1.6) contrast(0.7) saturate(0.6);
+}
+:root[data-theme="dark"] .ev-map.leaflet-container { background: #2a3442; }
+
+/* 縮放按鈕與來源標示也跟著主題 */
+.ev-map .leaflet-bar { border: 1px solid var(--border-subtle); box-shadow: var(--shadow-card); }
+.ev-map .leaflet-bar a,
+.ev-map .leaflet-bar a:hover {
+    background-color: var(--color-bg-popup);
+    color: var(--color-text-main);
+    border-bottom-color: var(--border-subtle);
+}
+.ev-map .leaflet-bar a:hover { background-color: var(--color-bg-hover); }
+.ev-map .leaflet-bar a.leaflet-disabled { background-color: var(--color-bg-alt); color: var(--color-text-minor); }
+.ev-map .ev-locate.is-busy { opacity: 0.5; cursor: progress; }
+.ev-here {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-primary);
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+.ev-here-wrap { background: none; border: 0; }
+.ev-map-note {
+    position: absolute;
+    left: 50%;
+    bottom: 36px;
+    transform: translateX(-50%);
+    z-index: 1000;
+    max-width: 90%;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--color-bg-popup);
+    color: var(--color-text-main);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    font-size: 0.85rem;
+}
+.ev-map .leaflet-control-attribution {
+    background: var(--color-bg-popup);
+    color: var(--color-text-minor);
+    opacity: 0.9;
+}
+.ev-map .leaflet-control-attribution a { color: var(--color-link); }
+
+/* popup 跟著主題換色（變數在 theme.css 依 data-theme 切換，深色模式就是深色底） */
+.ev-map-popup .leaflet-popup-content-wrapper,
+.ev-map-popup .leaflet-popup-tip {
+    background: var(--color-bg-popup);
+    color: var(--color-text-main);
+    border: 1px solid var(--border-subtle);
+}
+.ev-map-popup .leaflet-popup-content-wrapper { box-shadow: var(--shadow-card-hover); }
+.ev-map-popup .leaflet-popup-close-button { color: var(--color-text-minor); }
+.ev-map-popup .leaflet-popup-close-button:hover { color: var(--color-text-main); }
+.ev-map-popup .ev-item {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--color-text-main);
+    text-decoration: none;
+}
+.ev-map-popup .ev-item:hover .ev-item-title { color: var(--color-link); }
+@media (max-width: 720px) {
+    .ev-map { height: 420px; }
+}

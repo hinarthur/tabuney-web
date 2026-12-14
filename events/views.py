@@ -166,10 +166,110 @@ def upcoming_view(request):
     return render(request, "events/upcoming.html", context)
 
 
+def _parse_start(value, today):
+    """'2027-03-15' → date。不合法或離今天超過 MAX_YEARS_AWAY 年就回今天。"""
+    try:
+        d = dt.date.fromisoformat(value or "")
+    except ValueError:
+        return today
+    return d if abs(d.year - today.year) <= MAX_YEARS_AWAY else today
+
+
+# 地圖圖釘的圖示（與 partials/type_icon.html 一致）；同一點混了多種大類時用中性的「mixed」
+_PIN_ICONS = {
+    "convention": "fa-regular fa-calendar-days", "contest": "fa-solid fa-trophy",
+    "training": "fa-solid fa-book-open", "product": "fa-solid fa-box-open",
+    "award": "fa-solid fa-award", "other": "fa-solid fa-ticket",
+    "mixed": "fa-solid fa-layer-group",
+}
+
+
+def _pin_style(items):
+    types = {i.event_type for i in items}
+    t = types.pop() if len(types) == 1 else "mixed"
+    return {"type": t, "icon": _PIN_ICONS.get(t, _PIN_ICONS["other"])}
+
+
+def map_view(request):
+    """地圖：從 start（預設今天）起 days（7/14/30，預設 30）天內的活動。"""
+    import json
+
+    today = timezone.localdate()
+    lang = request.lang
+    start = _parse_start(request.GET.get("start"), today)
+    try:
+        days = int(request.GET.get("days", sel.MAP_DEFAULT_DAYS))
+    except ValueError:
+        days = sel.MAP_DEFAULT_DAYS
+    if days not in sel.MAP_DAYS:
+        days = sel.MAP_DEFAULT_DAYS
+    end = start + dt.timedelta(days=days - 1)
+    event_type, event_subtype = _read_type(request)
+
+    items = sel.range_items(start, end, lang, event_type=event_type or None,
+                            event_subtype=event_subtype or None)
+    points, unlocated = sel.map_points(items)
+    base = reverse("events:map")
+    start_param = start.isoformat() if start != today else ""
+    days_param = days if days != sel.MAP_DEFAULT_DAYS else ""
+
+    def url(**overrides):
+        params = {"start": start_param, "days": days_param, "type": event_type, "sub": event_subtype}
+        params.update(overrides)
+        query = urlencode({k: v for k, v in params.items() if v})
+        return f"{base}?{query}" if query else base
+
+    def shifted(delta):
+        d = start + dt.timedelta(days=delta)
+        if abs(d.year - today.year) > MAX_YEARS_AWAY:
+            return ""
+        return url(start="" if d == today else d.isoformat())
+
+    log_page_visit(request, "events")
+    request.lang_switch_query = urlencode({k: v for k, v in {
+        "start": start_param, "days": days_param, "type": event_type, "sub": event_subtype,
+    }.items() if v})
+
+    pin_types = [_pin_style(p["items"])["type"] for p in points]
+    context = {
+        "items": items,
+        "points": points,
+        # 圖例：只列這張地圖上實際出現的圖釘類型（依大類順序），再加「混合」與「約略位置」
+        "legend_types": [t for t in sel.EVENT_TYPES if t in pin_types],
+        "legend_mixed": "mixed" in pin_types,
+        "legend_approx": any(p["approx"] for p in points),
+        "legend_sample": next((t for t in pin_types if t != "mixed"), "other"),
+        "unlocated": unlocated,
+        "points_json": [
+            {"id": p["id"], "lat": p["lat"], "lng": p["lng"], "approx": p["approx"], "n": len(p["items"]),
+             **_pin_style(p["items"])}
+            for p in points
+        ],
+        "start": start,
+        "end": end,
+        "range_text": fmt.range_text(start, end, lang),
+        "days": days,
+        "day_options": [(n, url(days=n if n != sel.MAP_DEFAULT_DAYS else "")) for n in sel.MAP_DAYS],
+        "event_type": event_type,
+        "event_subtype": event_subtype,
+        "type_filters": _type_filters(url, event_type),
+        "subtype_filters": _subtype_filters(url, event_type, event_subtype),
+        "prev_url": shifted(-days),
+        "next_url": shifted(days),
+        "today_url": url(start="") if start != today else "",
+        "calendar_url": reverse("events:calendar"),
+        "ms_sep": "・" if lang in ("zh", "ja") else " · ",
+        "style_url": settings.EVENTS_MAP_STYLE_URL,
+        "canonical": settings.SITE_URL + base,
+        "noindex": bool(request.GET),
+    }
+    return render(request, "events/map.html", context)
+
+
 # 從哪一頁點進詳情頁，「回到…」就回哪一頁。只認這兩個 view，查詢參數也只留已知的幾個。
-_BACK_VIEWS = {"events:calendar": "calendar", "events:upcoming": "upcoming"}
+_BACK_VIEWS = {"events:calendar": "calendar", "events:upcoming": "upcoming", "events:map": "map"}
 _BACK_KINDS = {kind: view_name for view_name, kind in _BACK_VIEWS.items()}
-_BACK_PARAMS = ("month", "view", "type", "sub", "months")
+_BACK_PARAMS = ("month", "view", "type", "sub", "months", "start", "days")
 
 
 def _clean_params(pairs):

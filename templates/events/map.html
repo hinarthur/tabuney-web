@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% load static static_v translate_tags %}
+
+{% block title %}{% t "events.map.title" %} - Tabuney{% endblock title %}
+{% block canonical %}{{ canonical }}{% endblock canonical %}
+{% block robots %}{% if noindex %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock robots %}
+{% block meta_description %}{% t "events.map.description" %}{% endblock meta_description %}
+{% block og_title %}{% t "events.map.title" %}{% endblock og_title %}
+{% block og_description %}{% t "events.map.description" %}{% endblock og_description %}
+{% block twitter_title %}{% t "events.map.title" %}{% endblock twitter_title %}
+{% block twitter_description %}{% t "events.map.description" %}{% endblock twitter_description %}
+
+{% block extrahead %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/leaflet/maplibre-gl.css' %}">
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+{% endblock extrahead %}
+
+{% block content %}
+<div class="container ev-page ev-mappage">
+  <header class="ev-head">
+    <h1 class="ev-title">{% t "events.map.title" %}</h1>
+    <p class="ev-lead">{% t "events.map.description" %}</p>
+    <div class="ev-nav">
+      {% if prev_url %}<a class="ev-btn" href="{{ prev_url }}" rel="nofollow" aria-label="{% t 'events.nav.prev' as prev_label %}{{ prev_label|force_escape }}">‹</a>{% endif %}
+      <h2 class="ev-month ev-month--range">{{ range_text }}</h2>
+      {% if next_url %}<a class="ev-btn" href="{{ next_url }}" rel="nofollow" aria-label="{% t 'events.nav.next' as next_label %}{{ next_label|force_escape }}">›</a>{% endif %}
+      {% if today_url %}<a class="ev-btn ev-btn--text" href="{{ today_url }}" rel="nofollow">{% t "events.nav.today" %}</a>{% endif %}
+      <span class="ev-switch">
+        <a class="ev-btn ev-btn--text" href="{{ calendar_url }}">{% t "events.view.grid" %}</a>
+        <a class="ev-btn ev-btn--text" href="{% url 'events:upcoming' %}">{% t "events.nav.upcoming" %}</a>
+      </span>
+    </div>
+    <div class="ev-range">
+      {% for n, n_url in day_options %}
+        <a class="ev-chip{% if n == days %} is-active{% endif %}" href="{{ n_url }}" rel="nofollow">{{ n }} {% t "events.map.days" %}</a>
+      {% endfor %}
+      <form class="ev-range-form" method="get" action="{% url 'events:map' %}">
+        <label>{% t "events.map.start" %} <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" required></label>
+        {% if days != 30 %}<input type="hidden" name="days" value="{{ days }}">{% endif %}
+        {% if event_type %}<input type="hidden" name="type" value="{{ event_type }}">{% endif %}
+        {% if event_subtype %}<input type="hidden" name="sub" value="{{ event_subtype }}">{% endif %}
+        <button class="ev-btn ev-btn--text" type="submit">{% t "events.map.go" %}</button>
+      </form>
+    </div>
+    {% if type_filters %}
+    <nav class="ev-filters">
+      {% for t_value, t_url in type_filters %}
+        <a class="ev-chip{% if t_value == event_type %} is-active{% endif %}" href="{{ t_url }}" rel="nofollow">
+          {% if t_value %}{% include "events/partials/type_icon.html" with t=t_value %} {% t "events.type."|add:t_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    {% if subtype_filters %}
+    <nav class="ev-filters ev-filters--sub">
+      {% for s_value, s_url in subtype_filters %}
+        <a class="ev-chip ev-chip--sub{% if s_value == event_subtype %} is-active{% endif %}" href="{{ s_url }}" rel="nofollow">
+          {% if s_value %}{% t "events.subtype."|add:s_value %}{% else %}{% t "events.filter.all" %}{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+
+  {% if not items %}
+    <p class="ev-empty">{% t "events.map.empty" %}</p>
+  {% endif %}
+
+  {% if points %}
+  <div id="ev-map" class="ev-map" data-style="{{ style_url }}"
+       data-locate="{% t 'events.map.locate' as locate_label %}{{ locate_label|force_escape }}"
+       data-locate-error="{% t 'events.map.locate_error' as locate_err %}{{ locate_err|force_escape }}"></div>
+  <p class="ev-map-legend">
+    {% for t_value in legend_types %}
+    <span>{% include "events/partials/type_icon.html" with t=t_value %} {% t "events.type."|add:t_value %}</span>
+    {% endfor %}
+    {% if legend_mixed %}<span><i class="fa-solid fa-layer-group" aria-hidden="true"></i> {% t "events.map.legend_mixed" %}</span>{% endif %}
+    {% if legend_approx %}<span><i class="ev-pin ev-pin--sample ev-pin--approx ev-pin--{{ legend_sample }}"></i> {% t "events.map.legend_approx" %}</span>{% endif %}
+  </p>
+  {{ points_json|json_script:"ev-map-data" }}
+  <div hidden>
+    {% for p in points %}
+    <div data-pt="{{ p.id }}">
+      {% if p.approx %}<p class="ev-map-approx">{% t "events.map.approx" %}</p>{% endif %}
+      {% for item in p.items %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if points %}
+  <section class="ev-group">
+    <div class="ev-list ev-list--always">
+      {% for p in points %}{% for item in p.items %}{% include "events/partials/event_item.html" %}{% endfor %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if unlocated %}
+  <section class="ev-group ev-undated">
+    <h3 class="ev-group-title">{% t "events.map.unlocated" %}</h3>
+    <div class="ev-list ev-list--always">
+      {% for item in unlocated %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock content %}
+
+{% block extrascript %}
+{% if points %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'vendor/leaflet/maplibre-gl.js' %}"></script>
+<script src="{% static 'vendor/leaflet/leaflet-maplibre-gl.js' %}"></script>
+<script src="{% static_v 'js/events_map.js' %}"></script>
+{% endif %}
+{% endblock extrascript %}

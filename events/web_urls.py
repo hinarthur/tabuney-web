@@ -14,5 +14,6 @@ urlpatterns = [
     path("events/", views.calendar_view, name="calendar"),
     # 固定路由要排在 <str:slug> 前面，否則會被當成一個活動的 slug（models.RESERVED_SLUGS 擋掉同名活動）
     path("events/upcoming/", views.upcoming_view, name="upcoming"),
+    path("events/map/", views.map_view, name="map"),
     path("events/<str:slug>/", views.event_detail, name="detail"),
 ]

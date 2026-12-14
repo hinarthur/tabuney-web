@@ -21,6 +21,7 @@
     <p class="ev-lead">{% t "events.meta.description" %}</p>
     <div class="ev-nav">
       <a class="ev-btn ev-btn--text" href="{{ calendar_url }}">‹ {% t "events.view.grid" %}</a>
+      <a class="ev-btn ev-btn--text" href="{% url 'events:map' %}">{% t "events.nav.map" %}</a>
     </div>
     {% if type_filters %}
     <nav class="ev-filters">

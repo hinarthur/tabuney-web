@@ -123,7 +123,7 @@ class EventCountryFilter(admin.SimpleListFilter):
 class EventAdmin(admin.ModelAdmin):
     change_form_template = "admin/events/event/change_form.html"
     list_display = ("title", "event_type", "event_subtype", "start_date", "end_date",
-                    "schedule_status", "country_code", "review_status")
+                    "schedule_status", "country_code", "has_coordinates", "review_status")
     list_filter = (EventReviewStatusFilter, "event_type", EventCountryFilter, "event_subtype",
                    "schedule_status", "date_precision", "is_online")
     search_fields = ("title", "city", "venue", "slug")
@@ -145,6 +145,11 @@ class EventAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return er.annotate_review_state(super().get_queryset(request))
+
+    @admin.display(description="經緯")
+    def has_coordinates(self, obj):
+        # 兩個都有才算；只填一個等於沒有，地圖用不到
+        return "📍" if obj.latitude is not None and obj.longitude is not None else "-"
 
     @admin.display(description="審核狀態")
     def review_status(self, obj):

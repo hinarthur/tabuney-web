@@ -240,7 +240,7 @@ class Event(TimeStampedModel):
 
 
 # 固定路由（見 events/web_urls.py）佔用的路徑，活動不能取這些 slug
-RESERVED_SLUGS = {"upcoming"}
+RESERVED_SLUGS = {"upcoming", "map"}
 
 
 def build_unique_event_slug(event) -> str:

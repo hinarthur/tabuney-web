@@ -1237,3 +1237,116 @@ class CountryNameOverrideTests(TestCase):
         for lang, name in mo.items():
             self.assertEqual(country_name("mo", lang), name, lang)
         self.assertEqual(country_name("DE", "zh"), "德國")   # 其他國家不受影響
+
+
+class AdminCoordinatesColumnTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Tribe.objects.get_or_create(pk=1, defaults={"language": "en", "name": "English"})
+        cls.admin = User.objects.create_superuser("boss_geo", password="pw")
+
+    def test_marks_events_with_both_coordinates_only(self):
+        from events.admin import EventAdmin
+        from django.contrib.admin.sites import site
+        ma = site._registry[Event]
+        both = Event(event_type="convention", title="A", latitude=51.4, longitude=7.0)
+        only_lat = Event(event_type="convention", title="B", latitude=51.4)
+        none = Event(event_type="convention", title="C")
+        self.assertEqual(ma.has_coordinates(both), "📍")
+        self.assertEqual(ma.has_coordinates(only_lat), "-")
+        self.assertEqual(ma.has_coordinates(none), "-")
+
+    def test_column_in_changelist(self):
+        Event.objects.create(event_type="convention", title="Geo Con", latitude=51.4, longitude=7.0)
+        Event.objects.create(event_type="convention", title="Plain Con")
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("admin:events_event_changelist"), {"review": "all"})
+        self.assertContains(r, "經緯")
+        self.assertContains(r, "📍", count=1)
+
+
+class EventMapTests(TestCase):
+    TODAY = dt.date(2027, 3, 10)
+
+    def _range(self, start=None, days=30, **kw):
+        start = start or self.TODAY
+        return sel.range_items(start, start + dt.timedelta(days=days - 1), "en", **kw)
+
+    def test_locate_priority(self):
+        self.assertEqual(sel.locate({"latitude": "51.43", "longitude": "6.99", "country_code": "DE"}),
+                         (51.43, 6.99, False))
+        lat, lng, approx = sel.locate({"latitude": None, "longitude": None, "country_code": "de"})
+        self.assertTrue(approx)
+        self.assertEqual((lat, lng), (51.17, 10.45))
+        lat, lng, approx = sel.locate({"country_code": "", "region": "TWN"})
+        self.assertTrue(approx)
+        self.assertEqual((lat, lng), (23.7, 120.96))
+
+    def test_locate_none(self):
+        self.assertIsNone(sel.locate({"region": "GLOBAL"}))
+        self.assertIsNone(sel.locate({"country_code": "", "latitude": None}))
+        self.assertIsNone(sel.locate({"latitude": "999", "longitude": "0"}))
+
+    def test_range_items(self):
+        _pub("Inside", dt.date(2027, 3, 20))
+        _pub("Ongoing", dt.date(2027, 3, 8), dt.date(2027, 3, 12))
+        _pub("Too late", dt.date(2027, 4, 15))
+        _pub("Past", dt.date(2027, 3, 1), dt.date(2027, 3, 5))
+        _pub("Month only", dt.date(2027, 3, 1), precision="month")
+        _pub("Other month", dt.date(2027, 6, 1), precision="month")
+        titles = [i.title for i in self._range()]
+        self.assertEqual(titles, ["Ongoing", "Inside", "Month only"])
+        # 範圍剛好到 4/8 之前，4/15 的活動才不會進來；日數放大才會
+        self.assertIn("Too late", [i.title for i in self._range(days=40)])
+
+    def test_range_items_type_filter_and_milestones(self):
+        p = _pub("Fair", dt.date(2027, 3, 20), event_type="convention")
+        _pub("Cup", dt.date(2027, 3, 21), event_type="contest")
+        _ms(p, dt.date(2027, 3, 15))
+        items = self._range(event_type="convention")
+        self.assertEqual([(i.title, i.kind) for i in items], [("Fair", "milestone"), ("Fair", "event")])
+
+    def test_map_points_merge_and_unlocated(self):
+        _pub("A", dt.date(2027, 3, 12), country="DE", latitude="51.4", longitude="7.0")
+        _pub("B", dt.date(2027, 3, 13), country="DE", latitude="51.4", longitude="7.0")
+        _pub("C", dt.date(2027, 3, 14), country="FR")
+        _pub("D", dt.date(2027, 3, 15), country="", city="", is_online=True)
+        points, unlocated = sel.map_points(self._range())
+        self.assertEqual(len(points), 2)
+        exact = [p for p in points if not p["approx"]][0]
+        self.assertEqual([i.title for i in exact["items"]], ["A", "B"])
+        self.assertEqual([p["approx"] for p in points], [False, True])
+        self.assertEqual([i.title for i in unlocated], ["D"])
+
+    def test_map_view_defaults_and_bad_params(self):
+        _pub("Soon", dt.date.today() + dt.timedelta(days=3), slug="soon-map")
+        resp = self.client.get(reverse("events:map"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="ev-map-data"')
+        self.assertContains(resp, "Soon")
+        self.assertEqual(resp.context["days"], 30)
+        for bad in ("?days=999", "?days=x", "?start=garbage", "?start=1900-01-01"):
+            r = self.client.get(reverse("events:map") + bad)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.context["days"], 30)
+            self.assertEqual(r.context["start"], dt.date.today())
+
+    def test_map_view_days_and_start(self):
+        r = self.client.get(reverse("events:map") + "?start=2027-03-10&days=7")
+        self.assertEqual(r.context["days"], 7)
+        self.assertEqual(r.context["end"], dt.date(2027, 3, 16))
+        self.assertIn("start=2027-03-17", r.context["next_url"])
+
+    def test_map_route_not_slug(self):
+        self.assertEqual(self.client.get("/events/map/").resolver_match.view_name, "events:map")
+
+    def test_detail_back_to_map(self):
+        _pub("Backer", dt.date(2027, 3, 20), slug="backer-map")
+        resp = self.client.get("/events/backer-map/",
+                               HTTP_REFERER="http://testserver/events/map/?days=14&start=2027-03-10")
+        self.assertContains(resp, 'href="/events/map/?days=14&amp;start=2027-03-10"')
+        self.assertContains(resp, "events.detail.back_map")
+
+    def test_map_keeps_state_on_language_switch(self):
+        resp = self.client.get("/events/map/?days=14&type=convention")
+        self.assertContains(resp, "/de/events/map/?days=14&amp;type=convention")
