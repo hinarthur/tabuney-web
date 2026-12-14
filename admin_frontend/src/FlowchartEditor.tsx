@@ -400,12 +400,12 @@ function Editor({ config }: { config: Config }) {
   // ── edge toolbar helper (multi-select) ──────────────────────────────────────
   // ── single-edge panel update ─────────────────────────────────────────────────
   function updateEdge(patch: Partial<Edge>) {
-    const id = selectedEdgeIds.length === 1 ? selectedEdgeIds[0] : null;
-    if (!id) return;
+    if (selectedEdgeIds.length === 0) return;
+    const ids = new Set(selectedEdgeIds);
     maybeSaveHistory();
     setEdges((eds) =>
       eds.map((e) => {
-        if (e.id !== id) return e;
+        if (!ids.has(e.id)) return e;
         let updated: Edge = { ...e, ...patch };
 
         // Auto-color yes/no when label changes (without explicit style in same patch)
@@ -446,10 +446,10 @@ function Editor({ config }: { config: Config }) {
   }
 
   function deleteSelectedEdge() {
-    const id = selectedEdgeIds.length === 1 ? selectedEdgeIds[0] : null;
-    if (!id) return;
+    if (selectedEdgeIds.length === 0) return;
+    const ids = new Set(selectedEdgeIds);
     saveHistory();
-    setEdges((eds) => eds.filter((e) => e.id !== id));
+    setEdges((eds) => eds.filter((e) => !ids.has(e.id)));
     setSelectedEdgeIds([]);
   }
 
@@ -570,21 +570,26 @@ function Editor({ config }: { config: Config }) {
   // ── multi-select: match size / align ────────────────────────────────────────
   // 尺寸優先取 style（編輯器存的尺寸），其次是 React Flow 量到的實際尺寸。
   function nodeSize(n: Node): { w: number; h: number } {
-    const w = Number(n.measured?.width ?? n.style?.width ?? n.width ?? 140);
-    const h = Number(n.measured?.height ?? n.style?.height ?? n.height ?? 50);
+    const w = Number(n.width ?? n.measured?.width ?? n.style?.width ?? 140);
+    const h = Number(n.height ?? n.measured?.height ?? n.style?.height ?? 50);
     return { w, h };
   }
   const multiSelected = nodes.filter((n) => n.selected);
   const canArrange = multiSelected.length >= 2;
 
   // 寬／高一致：全部改成選取節點中最大的那個值。
-  function matchSize(dim: "width" | "height") {
+  // explicit 有值時改成指定數值（手動輸入），否則取最大值。
+  function matchSize(dim: "width" | "height", explicit?: number) {
     if (!canArrange) return;
+    if (explicit !== undefined && !(explicit >= 20)) return;
     saveHistory();
     const ids = new Set(multiSelected.map((n) => n.id));
-    const target = Math.max(...multiSelected.map((n) => (dim === "width" ? nodeSize(n).w : nodeSize(n).h)));
+    const target = explicit !== undefined
+      ? Math.round(explicit)
+      : Math.max(...multiSelected.map((n) => (dim === "width" ? nodeSize(n).w : nodeSize(n).h)));
     setNodes((nds) => nds.map((n) => (ids.has(n.id)
-      ? { ...n, style: { ...(n.style ?? {}), [dim]: target } }
+      // React Flow v12 以 node.width/height 優先於 style（NodeResizer 調整過的節點會有），兩個都要設。
+      ? { ...n, [dim]: target, style: { ...(n.style ?? {}), [dim]: target } }
       : n)));
   }
 
@@ -752,7 +757,9 @@ function Editor({ config }: { config: Config }) {
   const isBusy = status === "saving";
   const selectedNode = selectedNodeId ? nodes.find((n) => n.id === selectedNodeId) ?? null : null;
   const selectedData = selectedNode?.data as Record<string, unknown> | undefined;
-  const selectedEdgeId = selectedEdgeIds.length === 1 ? selectedEdgeIds[0] : null;
+  // 多選時以第一條為代表顯示目前狀態，套用則作用在全部選取的線。
+  const multiEdges = selectedEdgeIds.length > 1;
+  const selectedEdgeId = selectedEdgeIds.length >= 1 ? selectedEdgeIds[0] : null;
   const selectedEdge = selectedEdgeId ? edges.find((e) => e.id === selectedEdgeId) ?? null : null;
   const boardNode = boardNodeId ? nodes.find((n) => n.id === boardNodeId) ?? null : null;
   const boardOfNode = asBoard((boardNode?.data as Record<string, unknown> | undefined)?.board);
@@ -950,6 +957,33 @@ function Editor({ config }: { config: Config }) {
                     </button>
                   ))}
                 </div>
+                {canArrange && (() => {
+                  const sizes = multiSelected.map(nodeSize);
+                  const common = (k: "w" | "h") => (sizes.every((s) => Math.round(s[k]) === Math.round(sizes[0][k])) ? String(Math.round(sizes[0][k])) : "");
+                  const sig = multiSelected.map((n) => n.id).join(",");
+                  const field = (label: string, dim: "width" | "height", k: "w" | "h") => {
+                    const apply = (el: HTMLInputElement) => {
+                      const v = Number(el.value);
+                      if (el.value !== "" && v !== Number(common(k))) matchSize(dim, v);
+                    };
+                    return (
+                      <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11 }}>
+                        {label}
+                        <input key={`${dim}-${sig}-${common(k)}`} type="number" min={20} step={10}
+                          defaultValue={common(k)} placeholder="mixed"
+                          style={{ width: 64, fontSize: 11, padding: "2px 4px" }}
+                          onBlur={(e) => apply(e.currentTarget)}
+                          onKeyDown={(e) => { if (e.key === "Enter") { apply(e.currentTarget); e.currentTarget.blur(); } }} />
+                      </label>
+                    );
+                  };
+                  return (
+                    <div style={{ display: "flex", gap: 10, marginTop: 8 }} title="統一設定所有選取節點的尺寸（Enter 或離開欄位套用）">
+                      {field("W", "width", "w")}
+                      {field("H", "height", "h")}
+                    </div>
+                  );
+                })()}
               </Section>
 
               {/* ── PROPERTIES section ───────────────────────────── */}
@@ -1252,14 +1286,14 @@ function Editor({ config }: { config: Config }) {
                 {!selectedNode && selectedEdge && (
                   <>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>
-                      Edge
+                      {multiEdges ? `Edges (${selectedEdgeIds.length})` : "Edge"}
                       <span style={{ float: "right", background: "var(--fc-phase-bg, #fff7e6)", color: "#fa8c16", borderRadius: 3, padding: "1px 6px", fontSize: 11, fontWeight: 400 }}>
                         {selectedEdge.type ?? "default"}
                       </span>
                     </div>
 
                     {/* Source → Target */}
-                    {(() => {
+                    {!multiEdges && (() => {
                       const srcNode = nodes.find((n) => n.id === selectedEdge.source);
                       const tgtNode = nodes.find((n) => n.id === selectedEdge.target);
                       const srcLabel = String((srcNode?.data as any)?.label ?? selectedEdge.source);
@@ -1272,7 +1306,7 @@ function Editor({ config }: { config: Config }) {
                       );
                     })()}
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {!multiEdges && <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <label style={{ fontSize: 11, color: "var(--color-text-minor, #666)", fontWeight: 500 }}>Label</label>
                       <input type="text"
                         value={String(selectedEdge.label ?? "")}
@@ -1285,7 +1319,7 @@ function Editor({ config }: { config: Config }) {
                           background: "var(--color-bg-popup, #fff)", color: "var(--color-text-main, #333)",
                         }}
                       />
-                    </div>
+                    </div>}
 
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <label style={{ fontSize: 11, color: "var(--color-text-minor, #666)", fontWeight: 500 }}>Line style</label>
@@ -1356,7 +1390,7 @@ function Editor({ config }: { config: Config }) {
 
                     <button onClick={deleteSelectedEdge}
                       style={btn(false, { color: "var(--fc-edge-no, #ff4d4f)", borderColor: "var(--fc-oval-end-border, #ffccc7)", background: "var(--fc-oval-end-bg, #fff1f0)" })}>
-                      🗑 Delete edge
+                      🗑 {multiEdges ? `Delete ${selectedEdgeIds.length} edges` : "Delete edge"}
                     </button>
                   </>
                 )}
