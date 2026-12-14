@@ -9,6 +9,8 @@
 html,
 body {
     background-color: var(--color-bg);
+    background-image: var(--body-bg-image, none);
+    background-size: var(--body-bg-size, auto);
     font-family:
         /* 西文字型 */
         "Segoe UI", Tahoma, Geneva, Verdana,
@@ -351,6 +353,14 @@ body {
     min-height: calc(100vh - 200px);
 }
 
+/* 列印（含流程圖列印視窗，固定 default 主題）不要紋理 */
+@media print {
+    html,
+    body {
+        background-image: none;
+    }
+}
+
 /* h1 上方的小標語。首頁與 /games/ 共用，所以放在全站樣式表而不是各頁的 css。 */
 .eyebrow {
     display: inline-block;
@@ -434,12 +444,67 @@ footer a:hover {
 }
 
 .btn-secondary {
-    background: transparent;
+    /* 按鈕常直接放在背景紋理上，不用透明底 */
+    background: var(--color-bg);
     color: var(--color-text-minor);
     border: 1px solid var(--color-text-minor);
     padding: 0.5rem 1rem;
     border-radius: 4px;
     cursor: pointer;
+}
+
+/* ===== Text plate（全站）=====
+   背景紋理只該露在空白處，文字不直接壓在上面。這裡集中列出各頁「直接放在背景上」的文字區塊，
+   給它們一塊實色底（--color-bg）；卡片、表格、輸入框這類本來就有底色的不用列。
+   新頁面如果有文字直接放在背景上，把選擇器加進這裡，不要在各頁 css 各寫一套。
+   用 .page-content 前綴把權重拉到 (0,2,0)，才壓得過頁面內嵌 <style> 的 .policy 等單一 class。 */
+
+/* 標題區、工具列：貼著文字給一塊底 */
+.page-content :is(
+    .search-header,
+    .no-results,
+    .ev-head,
+    .collection-header,
+    .edition-title-bar,
+    .info-summary-outside,
+    .fc-textview,
+    .feed-toolbar,
+    .membership-current
+) {
+    background: var(--color-bg);
+    border-radius: 14px;
+    padding: 14px 20px;
+}
+
+/* FAQ 頁：只包標題，各題本身已是不透明卡片 */
+.page-content :is(.faq-page > h1, .faq-category > h2) {
+    width: fit-content;
+    padding: 8px 18px;
+    background: var(--color-bg);
+    border-radius: 14px;
+}
+
+/* 純文字頁（條款、隱私、原則、結帳確認、錯誤頁、活動內頁、文章內頁）：整篇是一張卡。
+   原本為了讓出 header 留的 80~120px 上方內距，在有卡片外框時太空，一併縮小。 */
+.page-content :is(
+    .policy,
+    .principles,
+    .checkout-confirm,
+    .error-page,
+    .ev-detail,
+    .feed-detail
+) {
+    background: var(--color-bg);
+    border-radius: 16px;
+    padding-top: 40px;
+    padding-bottom: 40px;
+    margin-top: 24px;
+    margin-bottom: 24px;
+}
+
+.page-content .feed-detail {
+    padding-left: 20px;
+    padding-right: 20px;
 }
 
 /* ===== Responsive ===== */

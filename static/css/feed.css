@@ -1,7 +1,8 @@
 /* 字型一律交給 ttoper.css 的 html, body 統一設定，這裡不要覆蓋 */
 body {
     margin: 0;
-    background: var(--color-bg);
+    /* 只設底色：用 background 簡寫會把 ttoper.css 的背景紋理（background-image）一併清掉 */
+    background-color: var(--color-bg);
     color: var(--color-text-main);
 }
 

@@ -982,7 +982,8 @@ body:has(.main-header) footer {
 .home-overview::before,
 .home-learn::before,
 .home-events::before,
-.home-world::before {
+.home-world::before,
+.home-faq::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -994,11 +995,23 @@ body:has(.main-header) footer {
     background: var(--band-bg);
 }
 
-.home-guides { --band-bg: var(--home-popular-bg); }
-.home-overview { --band-bg: var(--home-flowchart-bg); }
-.home-learn { --band-bg: var(--home-features-bg); }
-.home-events { --band-bg: var(--home-events-bg); }
-.home-world { --band-bg: var(--home-news-bg); }
+/* 色帶隔一個區塊輪替：hero（第 1 個 section）有色，第 2 個透出背景紋理，第 3 個有色……
+   用 nth-of-type 算位置，Upcoming Events 沒資料不渲染時，後面的區塊會自動遞補、仍然一有色一透明。
+   有色的區塊文字不需 text plate（--plate-on: 0）；透明的區塊文字要靠 plate（--plate-on: 1）。 */
+.page-content > section {
+    --plate-on: 0;
+    --plate-bg: transparent;
+}
+
+.page-content > section:nth-of-type(odd) {
+    --band-bg: var(--home-flowchart-bg);
+}
+
+.page-content > section:nth-of-type(even) {
+    --band-bg: transparent;
+    --plate-on: 1;
+    --plate-bg: var(--color-bg);
+}
 
 .home-guides,
 .home-learn,
@@ -1259,7 +1272,51 @@ body:has(.main-header) footer {
 }
 
 .home-faq {
+    position: relative;
+    isolation: isolate;
     max-width: 860px;
     margin: 0 auto;
     padding: 56px 20px 64px;
+}
+
+/* ===== Text plate：落在透明（露出背景紋理）區塊裡的文字，各自帶一塊實色底 =====
+   只包到文字本身，不鋪整個區塊。--plate-on / --plate-bg 由上面的 section 位置規則決定：
+   有色區塊為 0 / transparent（外觀與以前相同），透明區塊為 1 / --color-bg。 */
+.guides-head > div,
+.guides-all,
+.overview-text,
+.home-learn > h2,
+.hero-note,
+.overview-note {
+    background: var(--plate-bg);
+    border-radius: 14px;
+}
+
+.overview-art {
+    background: var(--plate-bg);
+}
+
+.guides-head > div,
+.overview-text {
+    padding: calc(14px * var(--plate-on)) calc(20px * var(--plate-on));
+}
+
+.guides-all {
+    padding: calc(8px * var(--plate-on)) calc(16px * var(--plate-on));
+}
+
+.home-learn > h2 {
+    width: fit-content;
+    padding: calc(10px * var(--plate-on)) calc(20px * var(--plate-on));
+}
+
+/* 手寫註記是絕對定位的裝飾字 */
+.hero-note,
+.overview-note {
+    padding: calc(2px * var(--plate-on)) calc(10px * var(--plate-on));
+}
+
+/* 示意流程圖：用 box-shadow 外擴一圈底色，不改變 cqw 版面 */
+.overview-art {
+    box-shadow: 0 0 0 calc(10px * var(--plate-on)) var(--plate-bg);
 }

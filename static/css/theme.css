@@ -51,6 +51,12 @@
        -------------------------------------------------------- */
 
     --color-bg: #F5F7FA;
+    /* 試用：淺色紙面紋理（由黑板圖反相淡化而來），疊一層 --color-bg 降低濃度 */
+    --body-bg-image:
+        linear-gradient(color-mix(in srgb, var(--color-bg) 60%, transparent),
+                        color-mix(in srgb, var(--color-bg) 60%, transparent)),
+        url("../img/chalkboard-tile-light-400.webp");
+    --body-bg-size: 200px;
     --color-bg-alt: #EDF2F7;
     --color-bg-hover: #E6F1F7;
 
@@ -227,7 +233,7 @@
 
     --faq-border: rgba(36, 81, 115, 0.11);
 
-    --faq-item-bg: rgba(255, 255, 255, 0.82);
+    --faq-item-bg: #FFFFFF;
 
 
     /* ========================================================
@@ -483,6 +489,12 @@
        -------------------------------------------------------- */
 
     --color-bg: #111823;
+    /* 試用：黑板紋理，疊在 --color-bg 上；light 主題不設定 */
+    --body-bg-image:
+        linear-gradient(color-mix(in srgb, var(--color-bg) 70%, transparent),
+                        color-mix(in srgb, var(--color-bg) 70%, transparent)),
+        url("../img/chalkboard-tile-400.webp");
+    --body-bg-size: 200px;
     --color-bg-alt: #182231;
     --color-bg-hover: #223144;
 
@@ -649,7 +661,7 @@
 
     --faq-border: rgba(152, 190, 216, 0.14);
 
-    --faq-item-bg: rgba(255, 255, 255, 0.038);
+    --faq-item-bg: #1B2635;
 
 
     /* ========================================================

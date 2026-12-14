@@ -61,7 +61,7 @@
 }
 
 .error-btn-secondary {
-    background: transparent;
+    background: var(--color-bg);
     color: var(--color-primary);
 }
 

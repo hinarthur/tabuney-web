@@ -14,7 +14,7 @@
 {% block twitter_description %}{% if work.content %}{{ work.content|striptags|truncatewords:30 }}{% else %}{{ work.title }}{% endif %}{% endblock twitter_description %}
 
 {% block extrahead %}
-<link rel="stylesheet" href="{% static 'css/feed.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/feed.css' %}?v=3">
 {% endblock extrahead %}
 
 {% block content %}
