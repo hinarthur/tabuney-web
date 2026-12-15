@@ -189,6 +189,7 @@ STRINGS = {
     "events.status.cancelled": {"en": "Cancelled", "zh": "已取消", "ja": "中止", "de": "Abgesagt", "fr": "Annulé", "es": "Cancelado"},
 
     "events.milestone.registration_open": {"en": "Registration opens", "zh": "開放報名", "ja": "受付開始", "de": "Anmeldestart", "fr": "Ouverture des inscriptions", "es": "Apertura de inscripciones"},
+    "events.milestone.open_day": {"en": "Open day", "zh": "開放日", "ja": "開催日", "de": "Öffnungstag", "fr": "Jour d'ouverture", "es": "Día de apertura"},
     "events.milestone.registration_close": {"en": "Registration closes", "zh": "報名截止", "ja": "受付締切", "de": "Anmeldeschluss", "fr": "Clôture des inscriptions", "es": "Cierre de inscripciones"},
     "events.milestone.submission_deadline": {"en": "Submission deadline", "zh": "作品提交截止", "ja": "作品提出締切", "de": "Einsendeschluss", "fr": "Date limite d'envoi", "es": "Fecha límite de envío"},
     "events.milestone.ticket_sale_open": {"en": "Tickets on sale", "zh": "門票開售", "ja": "チケット発売開始", "de": "Ticketverkauf startet", "fr": "Ouverture de la billetterie", "es": "Venta de entradas"},

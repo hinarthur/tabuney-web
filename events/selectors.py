@@ -14,7 +14,7 @@ from django.urls import reverse
 from . import formatting as fmt
 from .country_names import COUNTRY_NAMES
 from .models import (
-    MILESTONE_ONLY_SUBTYPES, MILESTONE_ONLY_TYPES, SUBTYPE_PARENT, SUBTYPES, DatePrecision, EventMilestonePublication, EventPublication,
+    SPAN_EVENT_TYPES, SUBTYPE_PARENT, SUBTYPES, DatePrecision, EventMilestonePublication, EventPublication,
     EventType,
 )
 
@@ -85,7 +85,7 @@ def valid_subtype(event_type, event_subtype):
 
 def _hide_long_spans(pubs):
     """
-    比賽類與募資（MILESTONE_ONLY_TYPES／_SUBTYPES）只靠子日期出現在月曆上，活動本身不畫整段期間。
+    展會以外的大類（SPAN_EVENT_TYPES 以外）只靠子日期出現在月曆上，活動本身不畫整段期間。
     但只在「確實有子日期可以顯示」時才隱藏：沒有任何發布中的子日期的活動維持原樣，
     不然它會整個從月曆消失、又沒人知道為什麼。
     """
@@ -93,7 +93,7 @@ def _hide_long_spans(pubs):
         EventMilestonePublication.objects.filter(publication=OuterRef("pk"), is_live=True)
     )
     return pubs.annotate(_has_ms=has_milestones).exclude(
-        (Q(event_type__in=MILESTONE_ONLY_TYPES) | Q(event_subtype__in=MILESTONE_ONLY_SUBTYPES)) & Q(_has_ms=True)
+        ~Q(event_type__in=SPAN_EVENT_TYPES) & Q(_has_ms=True)
     )
 
 

@@ -865,9 +865,12 @@ class ContestMilestoneOnlyTests(TestCase):
         e = Event.objects.create(event_type="contest", event_subtype="tournament", title="Cup W", end_date=dt.date(2027, 5, 1))
         self.assertTrue(any("退回顯示整段期間" in w for w in er.publish_warnings(e)))
         EventMilestone.objects.create(event=e, milestone_type="registration_close", date=dt.date(2027, 4, 1))
+        # 有子日期了，但結束日 5/1 沒有對應的子日期 → 月曆上那一天不會出現，要提醒
+        self.assertTrue(any("2027-05-01" in w and "沒有對應的子日期" in w for w in er.publish_warnings(e)))
+        EventMilestone.objects.create(event=e, milestone_type="results_announced", date=dt.date(2027, 5, 1))
         self.assertEqual(er.publish_warnings(e), [])
         con = Event.objects.create(event_type="convention", title="Con W", end_date=dt.date(2027, 5, 1))
-        self.assertEqual(er.publish_warnings(con), [])        # 只有比賽類才提醒
+        self.assertEqual(er.publish_warnings(con), [])        # 展會畫整段期間，不提醒
         # 活動本身的日期照常保留，詳情頁照樣顯示
         _pub("Detail Cup", dt.date(2027, 3, 1), dt.date(2027, 6, 30), event_type="contest", slug="detail-cup")
         html = self.client.get(reverse("events:detail", kwargs={"slug": "detail-cup"})).content.decode()
@@ -875,19 +878,16 @@ class ContestMilestoneOnlyTests(TestCase):
 
 
 class CrowdfundingMilestoneOnlyTests(TestCase):
-    """募資（產品大類底下的子類）也只標子日期；同大類的發售、倉庫特賣不受影響。"""
+    """產品類（含募資）也只標子日期，規則和比賽一樣。"""
 
     def _days(self, data):
         return {d.date: [i.title for i in d.items] for w in data.weeks for d in w if d.in_month and d.items}
 
-    def test_rule_by_subtype(self):
+    def test_rule_by_type(self):
         from events.models import is_milestone_only
-        self.assertTrue(is_milestone_only("contest", ""))                 # 比賽整類
-        self.assertTrue(is_milestone_only("contest", "tournament"))
-        self.assertTrue(is_milestone_only("product", "crowdfunding"))     # 產品只有募資
-        for sub in ("release", "warehouse_sale", ""):
-            self.assertFalse(is_milestone_only("product", sub), sub)
-        self.assertFalse(is_milestone_only("convention", ""))
+        self.assertFalse(is_milestone_only("convention"))          # 只有展會畫整段期間
+        for t in ("contest", "training", "product", "award", "other"):
+            self.assertTrue(is_milestone_only(t), t)
 
     def test_crowdfunding_shows_only_launch_and_end(self):
         c = _pub("Big Campaign", dt.date(2027, 4, 5), dt.date(2027, 5, 20), event_type="product", event_subtype="crowdfunding")
@@ -899,24 +899,19 @@ class CrowdfundingMilestoneOnlyTests(TestCase):
         self.assertEqual(data.ongoing, [])
         self.assertEqual([[i.kind for i in items] for _, _, items in data.months], [["milestone"]])   # 只剩 5/20 的結束日
 
-    def test_release_and_warehouse_sale_still_draw_span(self):
-        for title, sub in (("Pre-order Window", "release"), ("Clearance", "warehouse_sale")):
+    def test_release_and_warehouse_sale_also_only_milestones(self):
+        for title, sub in (("Pre-order Window", "release"), ("Clearance", "warehouse_sale"), ("Plain Product", "")):
             p = _pub(title, dt.date(2027, 4, 10), dt.date(2027, 4, 12), event_type="product", event_subtype=sub)
             _ms(p, dt.date(2027, 4, 1), mtype="preorder_open")
-        no_sub = _pub("Plain Product", dt.date(2027, 4, 20), dt.date(2027, 4, 21), event_type="product")
-        _ms(no_sub, dt.date(2027, 4, 2))
         days = self._days(sel.month_items(2027, 4, "en"))
-        for d in (10, 11, 12):
-            self.assertEqual(sorted(days[dt.date(2027, 4, d)]), ["Clearance", "Pre-order Window"])
-        self.assertEqual(days[dt.date(2027, 4, 20)], ["Plain Product"])
+        self.assertEqual(sorted(days), [dt.date(2027, 4, 1)])         # 只有 4/1 的子日期，4/10–12 不畫
 
-    def test_crowdfunding_without_milestones_falls_back_and_warns(self):
+    def test_without_milestones_falls_back_and_warns(self):
         _pub("No Dates", dt.date(2027, 4, 5), dt.date(2027, 4, 8), event_type="product", event_subtype="crowdfunding")
         self.assertEqual(len(self._days(sel.month_items(2027, 4, "en"))), 4)        # 退回整段，不會消失
-        cf = Event.objects.create(event_type="product", event_subtype="crowdfunding", title="CF", end_date=dt.date(2027, 5, 1))
-        self.assertTrue(any("退回顯示整段期間" in w for w in er.publish_warnings(cf)))
-        rel = Event.objects.create(event_type="product", event_subtype="release", title="Rel", end_date=dt.date(2027, 5, 1))
-        self.assertEqual(er.publish_warnings(rel), [])
+        for sub in ("crowdfunding", "release"):
+            ev = Event.objects.create(event_type="product", event_subtype=sub, title=f"E {sub}", end_date=dt.date(2027, 5, 1))
+            self.assertTrue(any("退回顯示整段期間" in w for w in er.publish_warnings(ev)), sub)
 
 
 class SameDayDuplicateTests(TestCase):
@@ -930,7 +925,7 @@ class SameDayDuplicateTests(TestCase):
                           ("end only", dict(end=dt.date(2027, 2, 25))),
                           ("start=end", dict(start=dt.date(2027, 2, 25), end=dt.date(2027, 2, 25)))):
             EventPublication.objects.all().delete()
-            p = _pub("As d'Or", event_type="award", **kw)
+            p = _pub("As d'Or", event_type="convention", **kw)
             _ms(p, dt.date(2027, 2, 25), mtype="results_announced")
             _ms(p, dt.date(2027, 2, 10), mtype="finalists_announced")       # 不同天的子日期照常顯示
             data = sel.month_items(2027, 2, "en")
@@ -945,15 +940,15 @@ class SameDayDuplicateTests(TestCase):
                          ["event", "milestone"])
 
     def test_other_events_milestones_not_affected(self):
-        a = _pub("Award A", dt.date(2027, 2, 25), event_type="award")
-        b = _pub("Award B", dt.date(2027, 2, 25), event_type="award")
+        a = _pub("Award A", dt.date(2027, 2, 25), event_type="convention")
+        b = _pub("Award B", dt.date(2027, 2, 25), event_type="convention")
         _ms(b, dt.date(2027, 2, 25), mtype="results_announced")             # B 自己的子日期被併掉，A 的活動還在
         self.assertEqual(sorted(self._day_titles(sel.month_items(2027, 2, "en"), dt.date(2027, 2, 25))),
                          [("event", "Award A"), ("event", "Award B")])
 
     def test_upcoming_dedupes_too(self):
         today = dt.date(2027, 2, 1)
-        p = _pub("As d'Or", dt.date(2027, 2, 25), event_type="award")
+        p = _pub("As d'Or", dt.date(2027, 2, 25), event_type="convention")
         _ms(p, dt.date(2027, 2, 25), mtype="results_announced")
         _ms(p, dt.date(2027, 2, 20), mtype="finalists_announced")
         (_, _, items), = sel.upcoming_items("en", today=today).months
@@ -1350,3 +1345,73 @@ class EventMapTests(TestCase):
     def test_map_keeps_state_on_language_switch(self):
         resp = self.client.get("/events/map/?days=14&type=convention")
         self.assertContains(resp, "/de/events/map/?days=14&amp;type=convention")
+
+
+class AwardMilestoneOnlyTests(TestCase):
+    """獎項和其他展會以外的大類一樣：有子日期就只標子日期（單日或多日都是）。"""
+
+    def _days(self, d):
+        data = sel.month_items(2027, 2, "en", today=dt.date(2027, 2, 1))
+        for week in data.weeks:
+            for day in week:
+                if day.date == d:
+                    return [(i.kind, i.title) for i in day.items]
+        return []
+
+    def test_multi_day_award_only_shows_milestones(self):
+        a = _pub("Toy Award", dt.date(2027, 1, 20), end=dt.date(2027, 2, 20), slug="toy-aw", event_type="award")
+        _ms(a, dt.date(2027, 2, 10), "finalists_announced")
+        self.assertEqual(self._days(dt.date(2027, 2, 15)), [])
+        self.assertEqual(self._days(dt.date(2027, 2, 10)), [("milestone", "Toy Award")])
+
+    def test_single_day_award_also_only_shows_milestones(self):
+        a = _pub("Gala", dt.date(2027, 2, 25), slug="gala-aw", event_type="award")
+        _ms(a, dt.date(2027, 2, 25), "results_announced")          # 頒獎日也要寫成子日期
+        _ms(a, dt.date(2027, 2, 5), "finalists_announced")
+        self.assertEqual(self._days(dt.date(2027, 2, 25)), [("milestone", "Gala")])
+        self.assertEqual(self._days(dt.date(2027, 2, 5)), [("milestone", "Gala")])
+
+    def test_award_without_milestones_falls_back_to_span(self):
+        _pub("Bare Award", dt.date(2027, 1, 20), end=dt.date(2027, 2, 20), slug="bare-aw", event_type="award")
+        self.assertEqual(self._days(dt.date(2027, 2, 15)), [("event", "Bare Award")])
+
+
+class ConventionSpanAndOpenDayTests(TestCase):
+    """展會畫整段期間；中間休館的展會結束日留空，每個開放日寫成子日期。"""
+
+    def _day(self, d, month=10):
+        data = sel.month_items(2027, month, "en", today=dt.date(2027, 10, 1))
+        return [(i.kind, i.title) for w in data.weeks for day in w if day.date == d for i in day.items]
+
+    def test_convention_with_milestones_still_draws_whole_span(self):
+        p = _pub("Spiel", dt.date(2027, 10, 7), dt.date(2027, 10, 10), slug="spiel-span")
+        _ms(p, dt.date(2027, 10, 1), "early_bird_deadline")
+        for d in (7, 8, 9, 10):
+            self.assertIn(("event", "Spiel"), self._day(dt.date(2027, 10, d)))
+
+    def test_gap_convention_uses_open_day_milestones(self):
+        p = _pub("Gap Con", dt.date(2027, 10, 7), slug="gap-con")          # 結束日留空
+        for d in (8, 10):
+            _ms(p, dt.date(2027, 10, d), "open_day")
+        _ms(p, dt.date(2027, 10, 7), "open_day")                           # 開始日的子日期被去重，只剩活動
+        self.assertEqual(self._day(dt.date(2027, 10, 7)), [("event", "Gap Con")])
+        self.assertEqual(self._day(dt.date(2027, 10, 8)), [("milestone", "Gap Con")])
+        self.assertEqual(self._day(dt.date(2027, 10, 9)), [])              # 休館日
+        self.assertEqual(self._day(dt.date(2027, 10, 10)), [("milestone", "Gap Con")])
+
+    def test_jsonld_end_date_from_last_open_day(self):
+        from events.structured_data import event_jsonld
+        p = _pub("Gap Con", dt.date(2027, 10, 7), slug="gap-con2",
+                 milestones=[{"milestone_type": "open_day", "date": "2027-10-08"},
+                             {"milestone_type": "open_day", "date": "2027-10-10"},
+                             {"milestone_type": "early_bird_deadline", "date": "2027-12-01"}])
+        node = event_jsonld(p, "https://x/e/", "Gap Con", "")
+        self.assertEqual(node["startDate"], "2027-10-07")
+        self.assertEqual(node["endDate"], "2027-10-10")
+
+    def test_coverage_warning_skipped_for_convention_and_coarse_precision(self):
+        con = Event.objects.create(event_type="convention", title="C", start_date=dt.date(2027, 5, 1))
+        self.assertEqual(er.publish_warnings(con), [])
+        q = Event.objects.create(event_type="product", title="Q", start_date=dt.date(2027, 4, 1), date_precision="quarter")
+        EventMilestone.objects.create(event=q, milestone_type="release", date=dt.date(2027, 5, 20))
+        self.assertEqual(er.publish_warnings(q), [])        # 日期精度不是「日」，開始日只是期間第一天

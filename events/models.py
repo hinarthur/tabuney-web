@@ -61,16 +61,20 @@ SUBTYPES = {
 }
 SUBTYPE_PARENT = {sub.value: parent.value for parent, subs in SUBTYPES.items() for sub in subs}
 
-# 月曆上只標出子日期（報名截止、作品提交、募資開始／結束…），不畫活動本身的整段期間。
-# 這些活動橫跨的時間長，整段畫出來會蓋住一整排而看不出重點。活動的開始日／結束日仍保留，
-# 詳情頁照常顯示；只有「沒有任何子日期」的活動會退回顯示整段期間（見 selectors._hide_long_spans）。
-# 以大類為單位（比賽整類），或以子類為單位（產品之下只有募資，發售和倉庫特賣不套用）。
-MILESTONE_ONLY_TYPES = {EventType.CONTEST.value}
-MILESTONE_ONLY_SUBTYPES = {EventSubtype.CROWDFUNDING.value}
+# 月曆怎麼畫活動：
+#   展會（SPAN_EVENT_TYPES）：從開始日畫到結束日，每一天都在月曆上。
+#     若展會中間有休館日，結束日留空，把每個開放日各寫成一筆子日期（類型「開放日」）。
+#   其他大類：只要有子日期，就只標出子日期（報名截止、作品提交、頒獎日、發售日…），
+#     不畫活動本身的整段期間——這些活動橫跨的時間長，整段畫出來會蓋住一整排而看不出重點。
+#     所以活動日本身也要寫成一筆子日期，不然那一天不會出現（審核頁會提醒）。
+#     開始日／結束日仍保留，詳情頁和搜尋引擎的結構化資料照常用。
+#     沒有任何子日期的活動會退回畫整段期間（見 selectors._hide_long_spans）。
+SPAN_EVENT_TYPES = {EventType.CONVENTION.value}
 
 
-def is_milestone_only(event_type, event_subtype):
-    return event_type in MILESTONE_ONLY_TYPES or event_subtype in MILESTONE_ONLY_SUBTYPES
+def is_milestone_only(event_type):
+    """這個大類的活動，月曆上是否只標子日期（有子日期的前提下）。"""
+    return event_type not in SPAN_EVENT_TYPES
 
 
 def subtype_error(event_type, event_subtype):
@@ -105,6 +109,7 @@ class ScheduleStatus(models.TextChoices):
 class MilestoneType(models.TextChoices):
     REGISTRATION_OPEN = "registration_open", "開放報名"
     REGISTRATION_CLOSE = "registration_close", "報名截止"
+    OPEN_DAY = "open_day", "開放日"
     SUBMISSION_DEADLINE = "submission_deadline", "作品提交截止"
     TICKET_SALE_OPEN = "ticket_sale_open", "門票開售"
     EARLY_BIRD_DEADLINE = "early_bird_deadline", "早鳥截止"

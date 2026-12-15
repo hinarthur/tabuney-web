@@ -52,6 +52,13 @@ def event_jsonld(pub, page_url, title, summary, image_url=None):
         "location": location,
     }
     end = _dt(c.get("end_date"), c.get("end_time"))
+    if not end:
+        # 中間休館的展會：結束日留空、每個開放日各寫一筆子日期。Google 要有結束日才知道這是跨多天，
+        # 所以取最後一個開放日。
+        open_days = [m["date"] for m in c.get("milestones", [])
+                     if m.get("milestone_type") == "open_day" and m.get("date") and m["date"] > c["start_date"]]
+        if open_days:
+            end = max(open_days)
     if end:
         node["endDate"] = end
     if summary:

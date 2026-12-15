@@ -322,11 +322,26 @@ def validate_for_publish(event) -> list:
 def publish_warnings(event) -> list:
     """不會擋下核准、但審核者應該知道的事。"""
     warnings = []
-    if is_milestone_only(event.event_type, event.event_subtype) and not event.milestones.exists():
+    if not is_milestone_only(event.event_type):
+        return warnings
+    milestone_dates = {m.date for m in event.milestones.all()}
+    if not milestone_dates:
         warnings.append(
-            "這類活動（比賽、募資）在月曆上預設只標出子日期（報名截止、作品提交、募資開始／結束等）。"
+            "展會以外的活動，在月曆上預設只標出子日期（報名截止、作品提交、頒獎日、發售日等）。"
             "目前沒有任何子日期，所以會退回顯示整段期間；請填入重點日子，月曆才會只標出那幾天。"
         )
+        return warnings
+    # 有子日期時月曆不畫整段期間，所以開始日／結束日本身若沒有對應的子日期，那一天就不會出現。
+    # 日期精度不是「日」的，開始日只是期間的第一天，不需要對應。
+    if event.date_precision == DatePrecision.DAY:
+        missing = sorted({d for d in (event.start_date, event.end_date) if d and d not in milestone_dates})
+        if missing:
+            days = "、".join(d.isoformat() for d in missing)
+            warnings.append(
+                f"活動的{'開始日／結束日' if len(missing) > 1 else '開始日或結束日'} {days} 沒有對應的子日期：這類活動在月曆上只標子日期，"
+                "所以這一天不會出現。請把它也加一筆子日期（例如開放報名、頒獎日、發售），"
+                "或確認不顯示這一天是你要的。"
+            )
     return warnings
 
 

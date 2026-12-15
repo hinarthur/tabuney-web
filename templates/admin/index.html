@@ -360,6 +360,15 @@
                 <td id="tribe_lang_ja"></td>
                 <td id="tribe_lang_zh"></td>
             </tr>
+            <tr>
+                <th>點擊（近 30 天）</th>
+                <td id="click_lang_de">-</td>
+                <td id="click_lang_en">-</td>
+                <td id="click_lang_es">-</td>
+                <td id="click_lang_fr">-</td>
+                <td id="click_lang_ja">-</td>
+                <td id="click_lang_zh">-</td>
+            </tr>
         </tbody>
     </table>
     <h3>語言切換點擊（近 30 天）</h3>
@@ -1015,12 +1024,21 @@
         // 要清空，不能直接 return——否則會留著上一次（本機）的數字，看起來像正式站的。
         if (!insights || !insights.langs) {
             document.getElementById('lang-click-summary').textContent = '這個來源沒有提供語言點擊資料';
+            LANG_CLICK_ORDER.forEach(l => {
+                const cell = document.getElementById(`click_lang_${l}`);
+                if (cell) { cell.innerText = '-'; }
+            });
             document.getElementById('lang-click-legend').textContent = '';
             document.getElementById('lang-click-chart').textContent = '';
             return;
         }
 
         const langs = LANG_CLICK_ORDER.filter(l => insights.langs[l]);
+        // 會員表下方那列：同一份點擊資料的各語言合計，方便跟會員人數並排看
+        LANG_CLICK_ORDER.forEach(l => {
+            const cell = document.getElementById(`click_lang_${l}`);
+            if (cell) { cell.innerText = insights.langs[l] ? insights.langs[l].summary.total : '-'; }
+        });
         const menu = insights.menu_open;
         const days = insights.days || 30;
         const selectTotal = langs.reduce((sum, l) => sum + insights.langs[l].summary.total, 0);
