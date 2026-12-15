@@ -1019,3 +1019,12 @@
     --xy-attribution-background-color-default:
         rgba(17, 24, 35, 0.72);
 }
+
+/* ============================================================
+   Font Awesome font-display 覆寫
+   FA7 官方 CSS 寫死 font-display:block（字型載入前圖示不可見）。
+   這裡同名同權重重新宣告成 swap；本檔在 base.html 排在 FA 之後，同描述符以後者為準。
+   ============================================================ */
+@font-face{font-family:"Font Awesome 7 Free";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/webfonts/fa-regular-400.woff2) format("woff2")}
+@font-face{font-family:"Font Awesome 7 Free";font-style:normal;font-weight:900;font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/webfonts/fa-solid-900.woff2) format("woff2")}
+@font-face{font-family:"Font Awesome 7 Brands";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/webfonts/fa-brands-400.woff2) format("woff2")}

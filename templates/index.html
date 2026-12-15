@@ -11,11 +11,12 @@
 {% block twitter_description %}{% t "seo.index.description" %}{% endblock twitter_description %}
 
 {% block extrahead %}
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="{% static 'css/index.css' %}?v=39">
-<link rel="stylesheet" href="{% static 'css/faq.css' %}?v=7">
+{# faq / events 在首屏下方，改成不阻塞渲染 #}
+<link rel="stylesheet" href="{% static 'css/faq.css' %}?v=7" media="print" onload="this.media='all'">
 {# Upcoming Events 區塊沿用活動頁的清單樣式 #}
-<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="{% static 'css/faq.css' %}?v=7"><link rel="stylesheet" href="{% static_v 'css/events.css' %}"></noscript>
 {% endblock extrahead %}
 
 {% block content %}

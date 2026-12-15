@@ -57,7 +57,12 @@
     <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
         integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A=="
         crossorigin="anonymous" referrerpolicy="no-referrer" /> -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    {# 非關鍵 CSS：media=print 先不阻塞渲染，載入完成再切 all（noscript 為 JS 關閉時備援）。Font Awesome 只是圖示，晚一點出現無妨 #}
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/webfonts/fa-regular-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" /></noscript>
     <link rel="icon" type="image/x-icon" href="{% static 'img/favicon/favicon.ico' %}">
     <link rel="apple-touch-icon" sizes="57x57" href="{% static 'img/favicon/apple-icon-57x57.png' %}">
     <link rel="apple-touch-icon" sizes="60x60" href="{% static 'img/favicon/apple-icon-60x60.png' %}">
@@ -77,10 +82,15 @@
     <meta name="msapplication-TileImage" content="{% static 'img/favicon/ms-icon-144x144.png' %}">
     <meta name="theme-color" content="#ffffff">
 
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    {# Montserrat + Caveat 合併成一個請求（Caveat 首頁標題用）；display=swap 已確保文字不會隱形 #}
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet" /></noscript>
     <link rel="stylesheet" href="{% static_v 'css/theme.css' %}">
     <link rel="stylesheet" href="{% static 'css/ttoper.css' %}?v=21">
-    <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=4" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="{% static 'css/auth.css' %}?v=4"></noscript>
 
     {% block extrahead %}
     {% endblock extrahead %}
@@ -90,9 +100,9 @@
 <body>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    <script src="{% static 'js/theme.js' %}?v=5"></script>
-    <script src="{% static 'js/header.js' %}?v=5"></script>
-    <script src="{% static 'js/auth.js' %}?v=6"></script>
+    <script src="{% static 'js/theme.js' %}?v=5" defer></script>
+    <script src="{% static 'js/header.js' %}?v=5" defer></script>
+    <script src="{% static 'js/auth.js' %}?v=6" defer></script>
 
     <header id="site-header">
         <div class="header-inner">
