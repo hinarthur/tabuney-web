@@ -195,7 +195,7 @@ class Game(TimeStampedModel):
         help_text="Problem solving skill rating (0-5)"
     )
 
-    # Cached composite score derived from the 6 PLATVM ratings above (RMS distance from a
+    # Cached composite score derived from the 6 IMPACT ratings above (RMS distance from a
     # perfect 5 on each axis, inverted). Stored (rather than computed per-request) so the
     # game search page can `order_by("-cq")` cheaply; recalculated automatically on save().
     cq = models.FloatField(
@@ -225,7 +225,7 @@ class Game(TimeStampedModel):
     )
 
     def compute_cq(self):
-        """5 - SQRT(SUMSQ(5 - each PLATVM rating) / 6); missing ratings count as 0."""
+        """5 - SQRT(SUMSQ(5 - each IMPACT rating) / 6); missing ratings count as 0."""
         values = [getattr(self, field) or 0 for field in self.PLATVM_FIELDS]
         sumsq = sum((5 - v) ** 2 for v in values)
         return 5 - math.sqrt(sumsq / len(values))

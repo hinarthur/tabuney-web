@@ -1,0 +1,85 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}填寫 measurement{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .measure-meta { margin: 0 0 16px; line-height: 1.7; }
+    .measure-help { background: var(--darkened-bg, #f8f8f8); padding: 10px 14px; font-family: monospace; white-space: pre; font-size: 12px; overflow-x: auto; }
+    .measure-textarea { font-family: monospace; font-size: 14px; width: 420px; max-width: 100%; }
+    .measure-diff td, .measure-diff th { font-family: monospace; padding: 6px 12px; }
+    .measure-diff tr.changed td { background: #fff3cd; color: #333; font-weight: bold; }
+    .measure-diff tr.changed td.new { color: #b45309; }
+    .measure-btn { background: #417690; color: #fff; padding: 8px 16px; border: none; cursor: pointer; font-size: 14px; }
+    .measure-btn.secondary { background: #888; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<h1>填寫 measurement</h1>
+
+<div class="measure-meta">
+  <b>Game：</b>{{ game.canonical_name }}<br>
+  <b>Edition：</b>{{ edition }}{% if edition.release_year %} ({{ edition.release_year }}){% endif %}<br>
+  <b>Rulebook：</b>{{ rulebook.title }}<br>
+  <b>Dimension：</b>{% if has_dimension %}已存在（寫入前會先顯示新舊對比）{% else %}尚未建立（驗證通過後直接建立）{% endif %}
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="fill_measurement">
+  <input type="hidden" name="{{ action_checkbox_name }}" value="{{ rulebook.pk }}">
+
+  {% if mode == "diff" %}
+    <h2>確認變更</h2>
+    {% if not has_changes %}
+      <p>ℹ️ 新資料與現有資料相同。</p>
+    {% endif %}
+    <table class="measure-diff">
+      <thead>
+        <tr><th>行</th><th>欄位</th><th>現有</th><th>新</th></tr>
+      </thead>
+      <tbody>
+        {% for row in diff_rows %}
+          <tr class="{% if row.changed %}changed{% endif %}">
+            <td>{{ row.line }}</td>
+            <td>{{ row.label }}</td>
+            <td>{{ row.old }}</td>
+            <td class="new">{{ row.new }}{% if row.changed %} ◀{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <textarea name="measurement_text" hidden>{{ text }}</textarea>
+
+    <div style="margin-top: 20px;">
+      <input type="submit" name="submit_confirm" value="確認寫入" class="measure-btn">
+      &nbsp;
+      <input type="submit" name="submit_edit" value="返回修改" class="measure-btn secondary">
+      &nbsp;
+      <a href="{% url 'admin:game_rulebook_changelist' %}" class="button cancel-link">取消</a>
+    </div>
+  {% else %}
+    <p>格式（9 行，必須完全符合）：</p>
+    <div class="measure-help">{{ format_help }}</div>
+
+    {% if errors %}
+      <ul class="errorlist" style="margin-top: 12px;">
+        {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    <p style="margin-top: 12px;">
+      <textarea name="measurement_text" rows="10" class="measure-textarea" spellcheck="false" autofocus>{{ text }}</textarea>
+    </p>
+
+    <div style="margin-top: 12px;">
+      <input type="submit" name="submit_parse" value="{% if has_dimension %}檢查並比對{% else %}檢查並寫入{% endif %}" class="measure-btn">
+      &nbsp;
+      <a href="{% url 'admin:game_rulebook_changelist' %}" class="button cancel-link">取消</a>
+    </div>
+  {% endif %}
+</form>
+{% endblock %}

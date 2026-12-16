@@ -100,6 +100,12 @@ class DimensionInline(admin.StackedInline):
         "source_member",
     )
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'collaboration' and field is not None:
+            field.label = 'Interpersonal Skills'
+        return field
+
 
 class EditionInline(admin.TabularInline):
     model = Edition
@@ -450,6 +456,8 @@ class GameAdmin(admin.ModelAdmin):
         for field_name in self._competency_skill_fields:
             if field_name in form.base_fields:
                 form.base_fields[field_name].help_text = ''
+        if 'collaboration' in form.base_fields:
+            form.base_fields['collaboration'].label = 'Interpersonal Skills'
         return form
 
 
@@ -469,7 +477,7 @@ class GameAdmin(admin.ModelAdmin):
             return f"{obj.min_playtime}m"
         return f"{obj.min_playtime or '?'}–{obj.max_playtime or '?'}m"
 
-    @admin.display(description="PLATVM")
+    @admin.display(description="IMPACT")
     def platvm_display(self, obj):
         """Display 6 educational skills as array [adaptability, collaboration, communication, creativity, critical_thinking, problem_solving]"""
         values = [
@@ -504,7 +512,7 @@ class GameAdmin(admin.ModelAdmin):
     def adaptability_short(self, obj):
         return obj.adaptability if obj.adaptability is not None else "-"
 
-    @admin.display(description="🤝Clb")
+    @admin.display(description="🤝IPS")
     def collaboration_short(self, obj):
         return obj.collaboration if obj.collaboration is not None else "-"
 
@@ -792,13 +800,19 @@ class DimensionAdmin(admin.ModelAdmin):
         models.TextField: {'widget': forms.Textarea(attrs={'rows': 1, 'cols': 80})},
     }
     
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'collaboration' and field is not None:
+            field.label = 'Interpersonal Skills'
+        return field
+
     @admin.display(description="✊🏻Adp")
     def adaptability_sum(self, obj):
         if obj.adaptability and isinstance(obj.adaptability, list):
             return sum(obj.adaptability)
         return 0
     
-    @admin.display(description="🤝Clb")
+    @admin.display(description="🤝IPS")
     def collaboration_sum(self, obj):
         if obj.collaboration and isinstance(obj.collaboration, list):
             return sum(obj.collaboration)
@@ -2214,6 +2228,100 @@ class WholeContextFilter(admin.SimpleListFilter):
         return queryset
 
 
+# ─────────────────────────────
+# Measurement（Rulebook action「填寫 measurement」）
+# ─────────────────────────────
+# 第 1-7 行依 Dimension model 欄位順序；第 8 行 Game.reading_density；
+# 第 9 行 Edition.color_vision_friendly。
+MEASUREMENT_DIMENSION_FIELDS = (
+    ("adaptability", 5),
+    ("collaboration", 5),
+    ("communication", 5),
+    ("creativity", 5),
+    ("critical_thinking", 5),
+    ("problem_solving", 5),
+    ("basic", 3),  # sensory, dexterity, spatial
+)
+# 顯示名稱 → 存進 DB 的值（大小寫嚴格）
+MEASUREMENT_READING_DENSITY = {label: value for value, label in READING_DENSITY_CHOICES}
+MEASUREMENT_CVF = {"Yes": True, "No": False, "Unknown": None}
+MEASUREMENT_FORMAT_HELP = (
+    "[x,x,x,x,x]   ← 1 adaptability\n"
+    "[x,x,x,x,x]   ← 2 collaboration\n"
+    "[x,x,x,x,x]   ← 3 communication\n"
+    "[x,x,x,x,x]   ← 4 creativity\n"
+    "[x,x,x,x,x]   ← 5 critical_thinking\n"
+    "[x,x,x,x,x]   ← 6 problem_solving\n"
+    "[x,x,x]       ← 7 basic (sensory, dexterity, spatial)\n"
+    "None | Labels | Simple | Complex   ← 8 reading density (game)\n"
+    "Yes | No | Unknown   ← 9 color vision friendly (edition)\n"
+    "\nx 只能是 0 或 1；括號內不可有空白。"
+)
+
+
+def parse_measurement(text):
+    """
+    嚴格解析 9 行 measurement 文字。回傳 (data, errors)：
+    errors 非空時 data 為 None；一次收集所有錯誤，讓使用者一輪就能全部修好。
+    """
+    lines = [ln.strip() for ln in (text or "").strip().replace("\r", "").split("\n")]
+    if len(lines) != 9 or not lines[0]:
+        count = 0 if not lines[0] else len(lines)
+        return None, [f"必須剛好 9 行，目前是 {count} 行（空行也算一行）。"]
+
+    errors = []
+    data = {}
+    for i, (field, size) in enumerate(MEASUREMENT_DIMENSION_FIELDS):
+        line = lines[i]
+        pattern = r"\[[01](?:,[01]){%d}\]" % (size - 1)
+        if not re.fullmatch(pattern, line):
+            errors.append(
+                f"第 {i + 1} 行（{field}）格式錯誤：「{line}」，應為 {size} 個 0/1，例如 "
+                f"[{','.join(['0'] * size)}]"
+            )
+        else:
+            data[field] = [int(c) for c in line[1:-1].split(",")]
+
+    if lines[7] in MEASUREMENT_READING_DENSITY:
+        data["reading_density"] = MEASUREMENT_READING_DENSITY[lines[7]]
+    else:
+        errors.append(
+            f"第 8 行（reading density）必須是 {' / '.join(MEASUREMENT_READING_DENSITY)}"
+            f"（大小寫需一致），目前是「{lines[7]}」"
+        )
+
+    if lines[8] in MEASUREMENT_CVF:
+        data["color_vision_friendly"] = MEASUREMENT_CVF[lines[8]]
+    else:
+        errors.append(f"第 9 行（color vision friendly）必須是 Yes / No / Unknown（大小寫需一致），目前是「{lines[8]}」")
+
+    return (None, errors) if errors else (data, [])
+
+
+def _format_measurement_list(value):
+    if not isinstance(value, list):
+        return "—"
+    return "[" + ",".join(str(v) for v in value) + "]"
+
+
+def _current_measurement_text(dimension, game, edition):
+    """把現有資料組回 9 行格式，當作輸入頁的預填值；沒有 Dimension 就回空字串。"""
+    if dimension is None:
+        return ""
+    lines = [
+        _format_measurement_list(getattr(dimension, field)) if getattr(dimension, field) else "[" + ",".join(["0"] * size) + "]"
+        for field, size in MEASUREMENT_DIMENSION_FIELDS
+    ]
+    # 尚未填的值放「選項提示」而不是猜一個值：不改就送出會在該行報錯，不會默默寫進 None/No
+    density_label = {v: k for k, v in MEASUREMENT_READING_DENSITY.items()}
+    lines.append(density_label.get(game.reading_density, " | ".join(MEASUREMENT_READING_DENSITY)))
+    if edition.color_vision_friendly is None:
+        lines.append("Unknown")
+    else:
+        lines.append("Yes" if edition.color_vision_friendly else "No")
+    return "\n".join(lines)
+
+
 @admin.register(Rulebook)
 class RulebookAdmin(admin.ModelAdmin):
     list_display = (
@@ -2283,7 +2391,113 @@ class RulebookAdmin(admin.ModelAdmin):
         diagnose_qdrant,
         delete_from_qdrant,
         "delete_local_pdf",
+        "fill_measurement",
     ]
+
+    @admin.action(description="📏 填寫 measurement")
+    def fill_measurement(self, request, queryset):
+        """
+        貼上 9 行 measurement → 嚴格驗證 → 寫入 Dimension / Game / Edition。
+        Dimension 已存在時先顯示新舊對比，按確認才寫。
+        """
+        if queryset.count() != 1:
+            self.message_user(request, "「填寫 measurement」一次只能勾選一筆 rulebook。", messages.ERROR)
+            return None
+
+        rulebook = queryset.select_related("edition", "edition__game").get()
+        edition = rulebook.edition
+        game = edition.game
+        dimension = Dimension.objects.filter(game=game).first()
+
+        text = request.POST.get("measurement_text")
+        errors = []
+        mode = "input"
+
+        if text is None:
+            text = _current_measurement_text(dimension, game, edition)
+        elif "submit_parse" in request.POST or "submit_confirm" in request.POST:
+            # 確認步驟也重新解析，不信任上一頁的結果
+            data, errors = parse_measurement(text)
+            if not errors:
+                if dimension is None or "submit_confirm" in request.POST:
+                    self._write_measurement(game, edition, data)
+                    action_word = "更新" if dimension else "建立"
+                    self.message_user(
+                        request,
+                        f"✅ 已{action_word} {game.canonical_name} 的 measurement"
+                        f"（Dimension / Game 分數與 reading density / Edition 色覺友善）。",
+                        messages.SUCCESS,
+                    )
+                    return None
+                mode = "diff"
+        # submit_edit：帶著原文字回到輸入頁
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "填寫 measurement",
+            "opts": self.model._meta,
+            "action_checkbox_name": ACTION_CHECKBOX_NAME,
+            "rulebook": rulebook,
+            "edition": edition,
+            "game": game,
+            "has_dimension": dimension is not None,
+            "text": text,
+            "errors": errors,
+            "mode": mode,
+            "format_help": MEASUREMENT_FORMAT_HELP,
+        }
+        if mode == "diff":
+            context["diff_rows"] = self._measurement_diff_rows(dimension, game, edition, data)
+            context["has_changes"] = any(row["changed"] for row in context["diff_rows"])
+        return TemplateResponse(request, "admin/game/rulebook/fill_measurement.html", context)
+
+    @staticmethod
+    def _measurement_diff_rows(dimension, game, edition, data):
+        density_label = {v: k for k, v in MEASUREMENT_READING_DENSITY.items()}
+
+        def cvf_label(value):
+            return "Unknown" if value is None else ("Yes" if value else "No")
+
+        rows = []
+        for i, (field, _size) in enumerate(MEASUREMENT_DIMENSION_FIELDS, start=1):
+            old = getattr(dimension, field)
+            rows.append({
+                "line": i, "label": field,
+                "old": _format_measurement_list(old),
+                "new": _format_measurement_list(data[field]),
+                "changed": old != data[field],
+            })
+        rows.append({
+            "line": 8, "label": "reading density (game)",
+            "old": density_label.get(game.reading_density, "—"),
+            "new": density_label[data["reading_density"]],
+            "changed": game.reading_density != data["reading_density"],
+        })
+        rows.append({
+            "line": 9, "label": "color vision friendly (edition)",
+            "old": cvf_label(edition.color_vision_friendly),
+            "new": cvf_label(data["color_vision_friendly"]),
+            "changed": edition.color_vision_friendly != data["color_vision_friendly"],
+        })
+        return rows
+
+    @staticmethod
+    def _write_measurement(game, edition, data):
+        dim_values = {field: data[field] for field, _size in MEASUREMENT_DIMENSION_FIELDS}
+        with transaction.atomic():
+            # 新建時 source_member 用 model 預設；既有的保留原值
+            Dimension.objects.update_or_create(game=game, defaults=dim_values)
+
+            # 同 GameAdmin.calculate_dimensions_from_bgg_action：分數 = 各行加總，
+            # basic 三格 → sensory/dexterity/spatial。save() 會重算 cq 並推進 updated_at。
+            for field, _size in MEASUREMENT_DIMENSION_FIELDS[:6]:
+                setattr(game, field, sum(data[field]))
+            game.sensory, game.dexterity, game.spatial = (bool(v) for v in data["basic"])
+            game.reading_density = data["reading_density"]
+            game.save()
+
+            edition.color_vision_friendly = data["color_vision_friendly"]
+            edition.save(update_fields=["color_vision_friendly", "updated_at"])
 
     @admin.action(description="🗑️ 刪除本地 PDF 檔（保留 Rulebook 紀錄與文字）")
     def delete_local_pdf(self, request, queryset):
