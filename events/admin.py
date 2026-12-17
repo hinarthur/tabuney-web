@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -123,7 +123,7 @@ class EventCountryFilter(admin.SimpleListFilter):
 class EventAdmin(admin.ModelAdmin):
     change_form_template = "admin/events/event/change_form.html"
     list_display = ("title", "event_type", "event_subtype", "start_date", "end_date",
-                    "schedule_status", "country_code", "has_coordinates", "review_status")
+                    "country_code", "has_coordinates", "has_organizer", "has_image", "review_status")
     list_filter = (EventReviewStatusFilter, "event_type", EventCountryFilter, "event_subtype",
                    "schedule_status", "date_precision", "is_online")
     search_fields = ("title", "city", "venue", "slug")
@@ -144,7 +144,18 @@ class EventAdmin(admin.ModelAdmin):
         return super().changelist_view(request, extra_context)
 
     def get_queryset(self, request):
-        return er.annotate_review_state(super().get_queryset(request))
+        qs = er.annotate_review_state(super().get_queryset(request))
+        # 列表的「主辦」欄用 Exists 子查詢，避免每列多一次查詢
+        return qs.annotate(_has_organizer=Exists(
+            EventEntity.objects.filter(event=OuterRef("pk"), role=EventEntity.Role.ORGANIZER)))
+
+    @admin.display(description="主辦")
+    def has_organizer(self, obj):
+        return "✔" if obj._has_organizer else "-"
+
+    @admin.display(description="圖片")
+    def has_image(self, obj):
+        return "✔" if obj.image else "-"
 
     @admin.display(description="經緯")
     def has_coordinates(self, obj):

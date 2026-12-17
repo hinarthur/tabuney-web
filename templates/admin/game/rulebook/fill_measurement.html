@@ -38,7 +38,7 @@
     {% endif %}
     <table class="measure-diff">
       <thead>
-        <tr><th>行</th><th>欄位</th><th>現有</th><th>新</th></tr>
+        <tr><th>行</th><th>欄位</th><th>現有</th><th>新</th><th>審核參考</th></tr>
       </thead>
       <tbody>
         {% for row in diff_rows %}
@@ -47,6 +47,7 @@
             <td>{{ row.label }}</td>
             <td>{{ row.old }}</td>
             <td class="new">{{ row.new }}{% if row.changed %} ◀{% endif %}</td>
+            <td>{{ row.hint }}</td>
           </tr>
         {% endfor %}
       </tbody>

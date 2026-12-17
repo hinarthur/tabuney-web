@@ -666,6 +666,27 @@ class EditionDetailView(DetailView):
                         "title": preview_quick.display_name,
                     })
                     target = next((e for e in flowchart_charts if not e["locked"]), None)
+                    if target is None and not flowchart_charts:
+                        # 這個版本沒有任何可顯示的 Full Flow（例如只有 Quick 草稿）：
+                        # 頁面至少要一個 ruleset 項目，否則下方會 404。用 Quick 自己
+                        # 補一個預覽專用項目，Full 窗格顯示同一份草稿。
+                        from game.rag.flowchart.i18n import localize as _loc2
+                        target = {
+                            "key": "rs0", "ruleset": preview_quick.ruleset,
+                            "id": str(preview_quick.id),
+                            "ruleset_label": preview_quick.ruleset, "locked": False,
+                            "show_print_button": False, "outline": None,
+                            "quick_key": None,
+                        }
+                        flowchart_charts.append(target)
+                        flowchart_viewer_configs.append({
+                            "mountId": "fc-viewer-rs0",
+                            "reactFlowData": _loc2(preview_quick.effective_json, interface_lang),
+                            "detail": preview_quick.detail,
+                            "rulebookTitle": edition.name,
+                            "isAdjusted": True,
+                            "readOnly": True,
+                        })
                     if target is not None:
                         target["quick_key"] = qkey
                 flowchart_start_quick = qkey

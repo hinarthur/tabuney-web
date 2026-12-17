@@ -2247,7 +2247,7 @@ MEASUREMENT_READING_DENSITY = {label: value for value, label in READING_DENSITY_
 MEASUREMENT_CVF = {"Yes": True, "No": False, "Unknown": None}
 MEASUREMENT_FORMAT_HELP = (
     "[x,x,x,x,x]   ← 1 adaptability\n"
-    "[x,x,x,x,x]   ← 2 collaboration\n"
+    "[x,x,x,x,x]   ← 2 interpersonal skills\n"
     "[x,x,x,x,x]   ← 3 communication\n"
     "[x,x,x,x,x]   ← 4 creativity\n"
     "[x,x,x,x,x]   ← 5 critical_thinking\n"
@@ -2462,7 +2462,7 @@ class RulebookAdmin(admin.ModelAdmin):
         for i, (field, _size) in enumerate(MEASUREMENT_DIMENSION_FIELDS, start=1):
             old = getattr(dimension, field)
             rows.append({
-                "line": i, "label": field,
+                "line": i, "label": "interpersonal skills" if field == "collaboration" else field,
                 "old": _format_measurement_list(old),
                 "new": _format_measurement_list(data[field]),
                 "changed": old != data[field],
@@ -2479,6 +2479,12 @@ class RulebookAdmin(admin.ModelAdmin):
             "new": cvf_label(data["color_vision_friendly"]),
             "changed": edition.color_vision_friendly != data["color_vision_friendly"],
         })
+        hints = ["01【順序；自省；未知；變值；角力】", "06【同甘；共苦；盟約；讓利；指名】",
+                 "11【表達；察色；游說；交易；協調】", "16【重組；解讀；構想；無限；串聯】",
+                 "21【預判；推理；歸納；類比；驗證】", "26【配置；部署；開局；算法；診斷】",
+                 "31【感官；反應；空間】", "34【None | Labels | Simple | Simple】", "35【Yes | No】"]
+        for row, hint in zip(rows, hints):
+            row["hint"] = hint
         return rows
 
     @staticmethod
@@ -5193,6 +5199,38 @@ class EditionImportQueueForm(forms.ModelForm):
         return data
 
 
+class EditionImportQueueStatusFilter(admin.SimpleListFilter):
+    """狀態篩選；未選時預設顯示「待approval」，可選「全部」。"""
+    title = "狀態"
+    parameter_name = "status"
+
+    def lookups(self, request, model_admin):
+        return list(EditionImportQueue.Status.choices)
+
+    def value(self):
+        v = super().value()
+        return "review" if v is None else v
+
+    def choices(self, changelist):
+        yield {
+            "selected": self.value() == "all",
+            "query_string": changelist.get_query_string({self.parameter_name: "all"}),
+            "display": "全部",
+        }
+        for lookup, title in self.lookup_choices:
+            yield {
+                "selected": self.value() == str(lookup),
+                "query_string": changelist.get_query_string({self.parameter_name: lookup}),
+                "display": title,
+            }
+
+    def queryset(self, request, queryset):
+        v = self.value()
+        if v == "all":
+            return queryset
+        return queryset.filter(status=v)
+
+
 @admin.register(EditionImportQueue)
 class EditionImportQueueAdmin(admin.ModelAdmin):
     form = EditionImportQueueForm
@@ -5200,7 +5238,7 @@ class EditionImportQueueAdmin(admin.ModelAdmin):
     change_form_template = "admin/game/editionimportqueue/change_form.html"
     list_display = ("name", "status", "has_text", "import_link", "reviewed_by", "updated_at")
     list_editable = ("status",)
-    list_filter = ("status",)
+    list_filter = (EditionImportQueueStatusFilter,)
     search_fields = ("name",)
     fields = ("name", "status", "import_text", "reviewed_by", "reviewed_at", "created_at", "updated_at")
     readonly_fields = ("reviewed_by", "reviewed_at", "created_at", "updated_at")
