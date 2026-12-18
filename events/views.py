@@ -20,6 +20,19 @@ from . import formatting as fmt
 from . import selectors as sel
 from .structured_data import event_jsonld
 
+
+# 這些參數會讓同一個活動頁變出無窮多個網址（每頁又都有「上一個 / 下一個」連結），
+# 爬蟲沿著日期一路爬，到訪數就會被灌水（2026-12 單日 6.5 萬）。帶了其中任何一個
+# 就不計入到訪；type / sub 是真人正常的篩選操作，照算。
+_DATE_NAV_PARAMS = ("start", "month", "days", "months")
+
+
+def _log_events_visit(request):
+    if any(p in request.GET for p in _DATE_NAV_PARAMS):
+        return
+    log_page_visit(request, "events")
+
+
 VIEWS = ("grid", "list")
 MAX_YEARS_AWAY = 5
 
@@ -88,7 +101,7 @@ def calendar_view(request):
     prev_url = url(month=f"{py:04d}-{pm:02d}") if abs(py - today.year) <= MAX_YEARS_AWAY else ""
     next_url = url(month=f"{ny:04d}-{nm:02d}") if abs(ny - today.year) <= MAX_YEARS_AWAY else ""
 
-    log_page_visit(request, "events")
+    _log_events_visit(request)
     # 切換語言時帶著目前的月份與篩選（沒有明確指定月份就不帶，新語言頁一樣是當月）
     request.lang_switch_query = urlencode({k: v for k, v in {
         "month": f"{year:04d}-{month:02d}" if "month" in request.GET else "",
@@ -143,7 +156,7 @@ def upcoming_view(request):
         return f"{base}?{query}" if query else base
 
     later = [m for m in sel.UPCOMING_MONTHS if m > months]
-    log_page_visit(request, "events")
+    _log_events_visit(request)
     request.lang_switch_query = urlencode({k: v for k, v in {
         "months": months if months != sel.UPCOMING_MONTHS[0] else "",
         "type": event_type, "sub": event_subtype,
@@ -225,7 +238,7 @@ def map_view(request):
             return ""
         return url(start="" if d == today else d.isoformat())
 
-    log_page_visit(request, "events")
+    _log_events_visit(request)
     request.lang_switch_query = urlencode({k: v for k, v in {
         "start": start_param, "days": days_param, "type": event_type, "sub": event_subtype,
     }.items() if v})

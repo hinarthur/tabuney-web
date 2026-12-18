@@ -17,3 +17,9 @@ Disallow: /*/my/
 Disallow: /*/membership/
 # 搜尋結果頁不收錄
 Disallow: /*?q=
+# 活動頁的篩選 / 日期組合：參數幾乎無窮、每頁又有「上一個 / 下一個」連結，爬蟲會一路爬
+# 不完（2026-12 單日被抓 10 萬次）。預設頁（沒有 query string）照常開放收錄；
+# 帶參數的頁面本來就是 noindex，擋掉不損失任何收錄。
+# 語言前綴有無兩種寫法都要列（/*/ 至少要有兩個斜線，比對不到 /events/ 本身）。
+Disallow: /events/*?
+Disallow: /*/events/*?
