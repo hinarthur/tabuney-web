@@ -5311,9 +5311,15 @@ class EditionImportQueueAdmin(admin.ModelAdmin):
             else:
                 obj.reviewed_by = getattr(request.user, "member", None)
                 obj.reviewed_at = timezone.now()
+                warns = "；".join(
+                    f"第 {w['line']} 行：{w['text']}" if w["line"] else w["text"]
+                    for w in report.warnings if "縮圖" in w["text"]
+                )
                 if report.has_errors:
                     messages.warning(request, f"「{obj.name}」已寫入 DB，但以下項目出錯而未寫入：{errs}")
-                else:
+                if warns:
+                    messages.warning(request, f"「{obj.name}」的資料已寫入，但縮圖有問題：{warns}")
+                if not report.has_errors and not warns:
                     messages.success(request, f"「{obj.name}」已寫入 DB。")
         super().save_model(request, obj, form, change)
 

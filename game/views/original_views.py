@@ -1,6 +1,7 @@
 import logging
 import random
 import uuid
+from urllib.parse import unquote
 
 from django.conf import settings
 from django.core.paginator import Paginator
@@ -241,7 +242,8 @@ class EditionDetailView(DetailView):
         canonical = obj.get_absolute_url()
         if tab:
             canonical = f"{canonical}{tab}/"
-        if request.path != canonical:
+        # reverse() 回傳 percent-encoded，request.path 是解碼後的；非 ASCII slug（如中文）要先解碼再比
+        if request.path != unquote(canonical):
             query_string = request.META.get("QUERY_STRING")
             target = f"{canonical}?{query_string}" if query_string else canonical
             return HttpResponsePermanentRedirect(target)

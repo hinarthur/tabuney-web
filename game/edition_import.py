@@ -331,8 +331,7 @@ def run_import(text, commit):
     if rep.has_errors:
         return rep
 
-    saved_files = []
-    pending_thumbs = []   # (edition, webp bytes, line)
+    pending_thumbs = []   # 已存檔的縮圖 FieldFile（Edition 的 savepoint 還原時要連檔案一起刪）
     names = _EntityNames()
     try:
         with transaction.atomic():
@@ -343,12 +342,7 @@ def run_import(text, commit):
                       lambda gb=gb: _do_game(gb, rep, commit, pending_thumbs, names),
                       strict=False)
 
-            if commit:
-                for edition, data, line in pending_thumbs:
-                    edition.thumbnail_optimized = True
-                    edition.thumbnail.save("thumb.webp", ContentFile(data), save=True)
-                    saved_files.append(edition.thumbnail)
-            else:
+            if not commit:
                 raise _Rollback()
     except _Rollback:
         pass
@@ -358,7 +352,7 @@ def run_import(text, commit):
             if it["level"] in ("new", "fill"):
                 it["level"] = "skip"
                 it["text"] = "（未寫入）" + it["text"]
-        for f in saved_files:
+        for f in pending_thumbs:
             try:
                 f.storage.delete(f.name)
             except Exception:
@@ -485,6 +479,11 @@ def _unit(rep, pending_thumbs, names, fn, strict=True):
             if it["level"] in ("new", "fill"):
                 it["level"] = "skip"
                 it["text"] = "（未寫入）" + it["text"]
+        for f in pending_thumbs[n_pend:]:
+            try:
+                f.storage.delete(f.name)
+            except Exception:
+                pass
         del pending_thumbs[n_pend:]
         names.reset()
 
@@ -614,11 +613,23 @@ def _do_edition(game, eb, rep, commit, pending_thumbs, names):
         elif not commit:
             rep.add("fill", "將下載縮圖並轉成 400px WebP（預覽不下載）", eb.line_of("thumbnail"), d + 1)
         else:
+            # 縮圖失敗不影響這個 Edition 的其他資料：只記一則警告，Edition 照常寫入
+            tline = eb.line_of("thumbnail")
             try:
-                pending_thumbs.append((edition, _fetch_thumbnail(thumb_url), eb.line_of("thumbnail")))
-                rep.add("fill", "縮圖已下載並轉成 400px WebP", eb.line_of("thumbnail"), d + 1)
+                data = _fetch_thumbnail(thumb_url)
             except ValueError as e:
-                rep.error(f"縮圖 {e}", eb.line_of("thumbnail"), d + 1)
+                rep.add("warn", f"縮圖未寫入（Edition 其他資料照常寫入）：{e}", tline, d + 1)
+            else:
+                try:
+                    with transaction.atomic():
+                        edition.thumbnail_optimized = True
+                        edition.thumbnail.save("thumb.webp", ContentFile(data), save=True)
+                except Exception as e:
+                    edition.refresh_from_db(fields=["thumbnail", "thumbnail_optimized"])
+                    rep.add("warn", f"縮圖存檔失敗，未寫入（Edition 其他資料照常寫入）：{e}", tline, d + 1)
+                else:
+                    pending_thumbs.append(edition.thumbnail)
+                    rep.add("fill", "縮圖已下載並轉成 400px WebP", tline, d + 1)
 
     # 出版 / 設計 / 美術
     for role, etype in ROLE_ENTITY_TYPE.items():

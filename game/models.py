@@ -454,6 +454,30 @@ class Edition(TimeStampedModel):
         from django.urls import reverse
         return reverse("games:edition-detail", kwargs={"slug": self.slug or str(self.pk)})
 
+    def _convert_new_thumbnail_to_webp(self):
+        """剛上傳（尚未存檔）的縮圖一律轉成最長邊 400px 的 WebP；已是 400px 內的 WebP 不重壓。
+        轉檔失敗就照原檔存，不擋住儲存。"""
+        thumb = self.thumbnail
+        if not thumb or getattr(thumb, "_committed", True):
+            return
+        import io
+        from django.core.files.base import ContentFile
+        from PIL import Image
+        from .utils import image_to_webp_bytes
+        try:
+            f = thumb.file
+            f.seek(0)
+            with Image.open(io.BytesIO(f.read())) as img:
+                img.load()
+                if img.format == "WEBP" and max(img.size) <= 400:
+                    self.thumbnail_optimized = True
+                    return
+                data = image_to_webp_bytes(img)
+        except Exception:
+            return
+        thumb.save("thumb.webp", ContentFile(data), save=False)
+        self.thumbnail_optimized = True
+
     def save(self, *args, **kwargs):
         """
         Handle thumbnail changes for gamesync without interfering with file upload.
@@ -465,6 +489,8 @@ class Edition(TimeStampedModel):
             update_fields = kwargs.get("update_fields")
             if update_fields is not None and "slug" not in update_fields:
                 kwargs["update_fields"] = list(update_fields) + ["slug"]
+
+        self._convert_new_thumbnail_to_webp()
 
         # Check if this is an existing instance
         if self.pk:
