@@ -294,11 +294,26 @@ class _EntityNames:
 # 縮圖
 # ---------------------------------------------------------------------------
 
+# python-requests 預設 UA 會被許多站（如 studiogiochi.com）的 WAF 直接 403
+THUMB_HEADERS = {
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
+    "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+}
+
+
 def _fetch_thumbnail(url):
     """下載並轉成 400px WebP bytes；失敗丟 ValueError。"""
     from PIL import Image
     try:
-        resp = requests.get(url, timeout=30, stream=True)
+        resp = requests.get(url, timeout=30, stream=True, headers=THUMB_HEADERS)
+        if resp.status_code == 403:
+            # 可能是防盜連：帶上該站根目錄當 Referer 再試一次
+            from urllib.parse import urlsplit
+            p = urlsplit(url)
+            resp.close()
+            resp = requests.get(url, timeout=30, stream=True,
+                                headers={**THUMB_HEADERS, "Referer": f"{p.scheme}://{p.netloc}/"})
         resp.raise_for_status()
         data = resp.raw.read(MAX_IMAGE_BYTES + 1, decode_content=True)
     except Exception as e:
