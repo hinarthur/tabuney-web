@@ -129,7 +129,10 @@ class GameSearchView(TemplateView):
                 self.request, query, 'edition', source='web',
                 result_count=total_count, matched_by=result.matched_by,
             )
+            # 上面已經 count() 過了，直接餵給 Paginator；它的 count 是 cached_property，
+            # 不先設的話第一次 get_page() 會再對同一份 queryset 數一次。
             paginator = Paginator(result.editions, self.PAGE_SIZE)
+            paginator.count = total_count
             pg = paginator.get_page(1)
             results_list = self._annotate(list(pg.object_list))
 
