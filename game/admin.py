@@ -2482,7 +2482,7 @@ class RulebookAdmin(admin.ModelAdmin):
         hints = ["01【順序；自省；未知；變值；角力】", "06【同甘；共苦；盟約；讓利；指名】",
                  "11【表達；察色；游說；交易；協調】", "16【重組；解讀；構想；無限；串聯】",
                  "21【預判；推理；歸納；類比；驗證】", "26【配置；部署；開局；算法；診斷】",
-                 "31【感官；反應；空間】", "34【None | Labels | Simple | Simple】", "35【Yes | No】"]
+                 "31【感官；反應；空間】", "34【None | Labels | Simple | Complex】", "35【Yes | No】"]
         for row, hint in zip(rows, hints):
             row["hint"] = hint
         return rows
@@ -3851,7 +3851,7 @@ def _do_import(
                 if not game:
                     game = Game.objects.create(
                         canonical_name=name,
-                        kind=game_kind,
+                        kind=game_kind or Game.Kind.STANDALONE,
                         parent_game=parent_game,
                     )
 

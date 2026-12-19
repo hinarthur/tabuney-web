@@ -129,7 +129,7 @@ class Game(TimeStampedModel):
 
     kind = models.CharField(
         max_length=20, choices=Kind.choices,
-        null=True, blank=True,
+        default=Kind.STANDALONE,
         help_text="產品類型：基本版 / 擴充 / 變體 / 套裝"
     )
     min_players = models.PositiveSmallIntegerField(null=True, blank=True)
