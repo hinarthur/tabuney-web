@@ -474,3 +474,20 @@ h1.ev-item--cancelled { text-decoration: line-through; color: var(--color-text-n
 @media (max-width: 720px) {
     .ev-map { height: 420px; }
 }
+
+/* ── 搜尋 ── */
+.ev-search { display: flex; gap: 8px; margin: 0 0 14px; max-width: 520px; }
+.ev-search-input {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 36px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--color-bg-popup);
+    color: var(--color-text-main);
+}
+.ev-search .ev-btn { font-family: inherit; cursor: pointer; }

@@ -1,0 +1,7 @@
+{% load translate_tags %}
+{% t "events.search.placeholder" as ph %}
+<form class="ev-search" action="{% url 'events:search' %}" method="get" role="search">
+  <input class="ev-search-input" type="search" name="q" value="{{ q|default:'' }}" maxlength="100"
+         placeholder="{{ ph|force_escape }}" aria-label="{{ ph|force_escape }}">
+  <button class="ev-btn ev-btn--text" type="submit">{% t "events.search.submit" %}</button>
+</form>

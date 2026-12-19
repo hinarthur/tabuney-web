@@ -20,6 +20,7 @@
   <header class="ev-head">
     <h1 class="ev-title">{% t "events.title" %}</h1>
     <p class="ev-lead">{% t "events.meta.description" %}</p>
+    {% include "events/partials/search_form.html" %}
     <div class="ev-nav">
       {% if prev_url %}<a class="ev-btn" href="{{ prev_url }}" rel="prev" aria-label="{% t 'events.nav.prev' as prev_label %}{{ prev_label|force_escape }}">‹</a>{% endif %}
       <h2 class="ev-month">{{ month_title }}</h2>

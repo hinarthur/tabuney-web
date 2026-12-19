@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static static_v translate_tags %}
+
+{% block title %}{% t "events.search.title" %} - Tabuney{% endblock title %}
+{% block canonical %}{{ canonical }}{% endblock canonical %}
+{% block robots %}<meta name="robots" content="noindex,follow">{% endblock robots %}
+
+{% block extrahead %}
+<link rel="stylesheet" href="{% static_v 'css/events.css' %}">
+{% endblock extrahead %}
+
+{% block content %}
+<div class="container ev-page ev-searchpage">
+  <header class="ev-head">
+    <h1 class="ev-title">{% t "events.search.title" %}</h1>
+    {% include "events/partials/search_form.html" %}
+    <div class="ev-nav">
+      <a class="ev-btn ev-btn--text" href="{{ calendar_url }}">‹ {% t "events.view.grid" %}</a>
+      <a class="ev-btn ev-btn--text" href="{% url 'events:upcoming' %}">{% t "events.nav.upcoming" %}</a>
+      <a class="ev-btn ev-btn--text" href="{% url 'events:map' %}">{% t "events.nav.map" %}</a>
+    </div>
+  </header>
+
+  {% if too_short %}
+    <p class="ev-empty">{% t "events.search.too_short" %}</p>
+  {% elif q and not upcoming and not past %}
+    <p class="ev-empty">{% t "events.search.empty" %}</p>
+  {% elif not q %}
+    <p class="ev-lead">{% t "events.search.hint" %}</p>
+  {% endif %}
+
+  {% if upcoming %}
+  <section class="ev-group">
+    <h2 class="ev-group-title">{% t "events.search.upcoming" %}</h2>
+    <div class="ev-list ev-list--always">
+      {% for item in upcoming %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if past %}
+  <section class="ev-group">
+    <h2 class="ev-group-title">{% t "events.search.past" %}</h2>
+    <div class="ev-list ev-list--always">
+      {% for item in past %}{% include "events/partials/event_item.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if truncated %}<p class="ev-lead">{% t "events.search.truncated" %}</p>{% endif %}
+</div>
+{% endblock content %}

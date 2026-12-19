@@ -179,6 +179,27 @@ def upcoming_view(request):
     return render(request, "events/upcoming.html", context)
 
 
+def search_view(request):
+    """關鍵字搜尋已發布活動（不限日期，已結束的排後面）。只用 GET ?q=，不寫 session。"""
+    query = " ".join(request.GET.get("q", "").split())[:sel.SEARCH_MAX_LEN]
+    too_short = bool(query) and len(query) < sel.SEARCH_MIN_LEN
+    upcoming, past, truncated = ([], [], False) if (not query or too_short) else sel.search_items(query, request.lang)
+    context = {
+        "q": query,
+        "too_short": too_short,
+        "upcoming": upcoming,
+        "past": past,
+        "truncated": truncated,
+        "max_results": sel.SEARCH_MAX_RESULTS,
+        "calendar_url": reverse("events:calendar"),
+        "ms_sep": "・" if request.lang in ("zh", "ja") else " · ",
+        "canonical": settings.SITE_URL + reverse("events:search"),
+        "noindex": True,
+    }
+    request.lang_switch_query = urlencode({"q": query}) if query else ""
+    return render(request, "events/search.html", context)
+
+
 def _parse_start(value, today):
     """'2027-03-15' → date。不合法或離今天超過 MAX_YEARS_AWAY 年就回今天。"""
     try:
@@ -350,7 +371,11 @@ def event_detail(request, slug):
     # 切換語言後維持「回到哪一頁」：只有使用者確實從月曆／即將到來點進來時才帶（退回的預設值不用帶）
     request.lang_switch_query = urlencode([("from", back_kind), *back_params]) if explicit_back else ""
 
-    node = event_jsonld(pub, page_url, title, summary, image_url or None)
+    from game.models import Entity
+    entity_ids = [e["entity_id"] for e in c.get("entities", [])]
+    entity_urls = {str(pk): w for pk, w in Entity.objects.filter(pk__in=entity_ids).exclude(website__isnull=True)
+                   .exclude(website="").values_list("pk", "website")} if entity_ids else {}
+    node = event_jsonld(pub, page_url, title, summary, image_url or None, entity_urls)
     context = {
         "pub": pub,
         "c": c,
@@ -363,7 +388,7 @@ def event_detail(request, slug):
         "image_url": image_url,
         "milestones": sel.detail_milestones(pub, lang, today=timezone.localdate()),
         "games": sel.detail_games(c),
-        "entities": sel.detail_entities(c),
+        "entities": sel.detail_entities(c, entity_urls),
         "series_name": c.get("display", {}).get("series_name", ""),
         "type_key": f"events.type.{pub.event_type}",
         "subtype_key": f"events.subtype.{pub.event_subtype}" if pub.event_subtype else "",

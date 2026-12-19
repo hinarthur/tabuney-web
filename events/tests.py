@@ -1415,3 +1415,46 @@ class ConventionSpanAndOpenDayTests(TestCase):
         q = Event.objects.create(event_type="product", title="Q", start_date=dt.date(2027, 4, 1), date_precision="quarter")
         EventMilestone.objects.create(event=q, milestone_type="release", date=dt.date(2027, 5, 20))
         self.assertEqual(er.publish_warnings(q), [])        # 日期精度不是「日」，開始日只是期間第一天
+
+class SearchTests(TestCase):
+    TODAY = dt.date(2026, 6, 15)
+
+    def _search(self, q):
+        return sel.search_items(q, "en", today=self.TODAY)
+
+    def test_matches_title_city_entity_game_and_accent_insensitive(self):
+        _pub("Spiel Essen", start=dt.date(2026, 10, 1), end=dt.date(2026, 10, 4), city="Essen")
+        _pub("Other Con", start=dt.date(2026, 9, 1), end=dt.date(2026, 9, 2), city="Düsseldorf",
+             display={"series_name": "", "series_slug": "", "games": {"g": "Catan"}, "editions": {},
+                      "entities": {"e": "Hasbro"}})
+        titles = lambda q: [i.title for i in self._search(q)[0]]
+        self.assertEqual(titles("spiel"), ["Spiel Essen"])
+        self.assertEqual(titles("dusseldorf"), ["Other Con"])
+        self.assertEqual(titles("hasbro"), ["Other Con"])
+        self.assertEqual(titles("catan"), ["Other Con"])
+        self.assertEqual(titles("germany"), ["Other Con", "Spiel Essen"])   # 國家全名也能搜，依日期排序
+
+    def test_all_tokens_required(self):
+        _pub("Spiel Essen", start=dt.date(2026, 10, 1), end=dt.date(2026, 10, 4))
+        self.assertEqual(len(self._search("spiel essen")[0]), 1)
+        self.assertEqual(self._search("spiel paris"), ([], [], False))
+
+    def test_past_events_sorted_after_upcoming_and_withdrawn_hidden(self):
+        _pub("Con Old", start=dt.date(2025, 1, 1), end=dt.date(2025, 1, 2))
+        _pub("Con New", start=dt.date(2026, 12, 1), end=dt.date(2026, 12, 2))
+        _pub("Con Gone", start=dt.date(2026, 12, 1), live=False)
+        up, past, _ = self._search("con")
+        self.assertEqual([i.title for i in up], ["Con New"])
+        self.assertEqual([i.title for i in past], ["Con Old"])
+
+    def test_view(self):
+        _pub("Spiel Essen", start=dt.date(2099, 10, 1), end=dt.date(2099, 10, 4), slug="spiel-essen-2099")
+        r = self.client.get(reverse("events:search"), {"q": "spiel"})
+        self.assertContains(r, "spiel-essen-2099")
+        self.assertContains(r, 'name="robots" content="noindex')
+        self.assertEqual(self.client.get(reverse("events:search"), {"q": "x"}).status_code, 200)
+        self.assertEqual(self.client.get(reverse("events:search")).status_code, 200)
+
+    def test_search_box_on_other_pages(self):
+        for name in ("events:calendar", "events:upcoming", "events:map"):
+            self.assertContains(self.client.get(reverse(name)), 'action="%s"' % reverse("events:search"))

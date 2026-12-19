@@ -19,6 +19,7 @@
   <header class="ev-head">
     <h1 class="ev-title">{% t "events.upcoming.title" %}</h1>
     <p class="ev-lead">{% t "events.meta.description" %}</p>
+    {% include "events/partials/search_form.html" %}
     <div class="ev-nav">
       <a class="ev-btn ev-btn--text" href="{{ calendar_url }}">‹ {% t "events.view.grid" %}</a>
       <a class="ev-btn ev-btn--text" href="{% url 'events:map' %}">{% t "events.nav.map" %}</a>

@@ -84,7 +84,7 @@
   <section class="ev-section">
     <h2>{% t "events.detail.entities" %}</h2>
     <ul class="ev-plain">
-      {% for role_key, name in entities %}<li><span class="ev-tag">{% t role_key %}</span> {{ name }}</li>{% endfor %}
+      {% for role_key, name, url in entities %}<li><span class="ev-tag">{% t role_key %}</span> {% if url %}<a href="{{ url }}" target="_blank" rel="noopener nofollow">{{ name }}</a>{% else %}{{ name }}{% endif %}</li>{% endfor %}
     </ul>
   </section>
   {% endif %}

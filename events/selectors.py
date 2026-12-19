@@ -5,6 +5,7 @@ VPS 上沒有草稿資料，本機的草稿也還沒審。
 
 import calendar
 import datetime as dt
+import unicodedata
 from dataclasses import dataclass, field
 
 from django.db.models import Exists, OuterRef, Q
@@ -440,6 +441,76 @@ def range_items(start, end, lang, event_type=None, event_subtype=None):
     return [i for _, _, i in dated] + [i for _, _, i in undated]
 
 
+# ─── 搜尋 ──────────────────────────────────────────
+
+SEARCH_MIN_LEN = 2
+SEARCH_MAX_LEN = 100
+SEARCH_MAX_RESULTS = 100
+
+
+def _fold(text):
+    """比對用：轉小寫、去掉重音（Düsseldorf ≈ dusseldorf），查詢與內容用同一個函式處理。"""
+    text = unicodedata.normalize("NFKD", str(text or "")).casefold()
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def _search_haystack(content):
+    """可被搜尋的文字：各語言標題與簡介、場地城市國家、相關公司、遊戲／版本、系列。"""
+    d = content.get("display", {})
+    parts = [content.get("title"), content.get("summary"), content.get("venue"), content.get("city"),
+             d.get("series_name")]
+    for tr in content.get("translations", []):
+        parts += [tr.get("title"), tr.get("summary")]
+    code = (content.get("country_code") or "").strip().upper()
+    if code:
+        parts += list(COUNTRY_NAMES.get(code, {}).values()) or [code]
+    parts += d.get("entities", {}).values()
+    parts += d.get("games", {}).values()
+    parts += [ed.get("name") for ed in d.get("editions", {}).values()]
+    return _fold(" ".join(p for p in parts if p))
+
+
+def _search_is_past(pub, today):
+    last = pub.end_date or pub.start_date
+    if not last:
+        return False
+    if pub.date_precision != DAY:
+        y, m = fmt.period_months(pub.start_date or pub.end_date, pub.date_precision)[-1]
+        last = dt.date(y, m, calendar.monthrange(y, m)[1])
+    return last < today
+
+
+def search_items(query, lang, today=None):
+    """
+    已發布活動的關鍵字搜尋（空白分隔的每個詞都要出現，AND）。回傳 (upcoming, past, truncated)：
+    還沒結束的依開始日由近到遠，已結束的由近到遠；兩組合計最多 SEARCH_MAX_RESULTS 筆。
+    活動數量不大，直接在 Python 比對。
+    """
+    today = today or dt.date.today()
+    tokens = [t for t in _fold(query).split() if t]
+    if not tokens:
+        return [], [], False
+    upcoming, past = [], []
+    for p in EventPublication.objects.live():
+        hay = _search_haystack(p.content or {})
+        if not all(t in hay for t in tokens):
+            continue
+        item = _event_item(p, lang)
+        if p.date_precision == DAY:
+            item.date_text = fmt.range_text(item.start, item.end, lang)
+        else:
+            item.date_text = fmt.period_text(p.start_date or p.end_date, p.date_precision, lang)
+        key = (p.start_date or p.end_date or dt.date.max, PRECISION_RANK[p.date_precision])
+        (past if _search_is_past(p, today) else upcoming).append((key, item))
+    upcoming.sort(key=lambda t: t[0])
+    past.sort(key=lambda t: t[0], reverse=True)
+    upcoming = [i for _, i in upcoming]
+    past = [i for _, i in past]
+    truncated = len(upcoming) + len(past) > SEARCH_MAX_RESULTS
+    upcoming = upcoming[:SEARCH_MAX_RESULTS]
+    return upcoming, past[:SEARCH_MAX_RESULTS - len(upcoming)], truncated
+
+
 def locate(content):
     """
     活動在地圖上的位置：(緯度, 經度, 是否約略) 或 None。
@@ -517,10 +588,12 @@ def detail_games(content):
     return [r for r in rows if r[1]]
 
 
-def detail_entities(content):
+def detail_entities(content, urls=None):
+    """[(角色 key, 名稱, 官網 URL 或 "")]；官網由呼叫端即時查 Entity.website（快照裡沒存）。"""
     d = content.get("display", {}).get("entities", {})
+    urls = urls or {}
     return [
-        (f"events.entity_role.{e['role']}", d.get(e["entity_id"], ""))
+        (f"events.entity_role.{e['role']}", d.get(e["entity_id"], ""), urls.get(str(e["entity_id"]), ""))
         for e in content.get("entities", [])
         if d.get(e["entity_id"])
     ]

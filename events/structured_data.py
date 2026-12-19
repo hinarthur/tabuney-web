@@ -22,7 +22,7 @@ def _dt(date_iso, time_iso):
     return f"{date_iso}T{time_iso}" if time_iso else date_iso
 
 
-def event_jsonld(pub, page_url, title, summary, image_url=None):
+def event_jsonld(pub, page_url, title, summary, image_url=None, entity_urls=None):
     c = pub.content or {}
     if not c.get("start_date") or pub.date_precision != DatePrecision.DAY:
         return None
@@ -67,8 +67,16 @@ def event_jsonld(pub, page_url, title, summary, image_url=None):
         node["image"] = [image_url]
 
     names = c.get("display", {}).get("entities", {})
-    organizers = [names[e["entity_id"]] for e in c.get("entities", [])
-                  if e.get("role") == "organizer" and names.get(e["entity_id"])]
+    urls = entity_urls or {}
+    organizers = []
+    for e in c.get("entities", []):
+        name = names.get(e.get("entity_id"))
+        if e.get("role") == "organizer" and name:
+            org = {"@type": "Organization", "name": name}
+            url = urls.get(str(e["entity_id"]))
+            if url:  # Google 建議欄位：主辦者自己的網站（不是活動頁）
+                org["url"] = url
+            organizers.append(org)
     if organizers:
-        node["organizer"] = [{"@type": "Organization", "name": n} for n in organizers]
+        node["organizer"] = organizers
     return node

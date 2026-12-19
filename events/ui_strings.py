@@ -213,4 +213,31 @@ STRINGS = {
     "events.entity_role.exhibitor": {"en": "Exhibitor", "zh": "參展", "ja": "出展", "de": "Aussteller", "fr": "Exposant", "es": "Expositor"},
     "events.entity_role.sponsor": {"en": "Sponsor", "zh": "贊助", "ja": "協賛", "de": "Sponsor", "fr": "Sponsor", "es": "Patrocinador"},
     "events.entity_role.publisher": {"en": "Publisher", "zh": "發行", "ja": "出版社", "de": "Verlag", "fr": "Éditeur", "es": "Editorial"},
+
+    "events.search.title": {"en": "Search events", "zh": "搜尋活動", "ja": "イベントを検索", "de": "Events suchen", "fr": "Rechercher des événements", "es": "Buscar eventos"},
+    "events.search.placeholder": {
+        "en": "Event, city, company or game", "zh": "活動、城市、公司或遊戲名稱", "ja": "イベント・都市・会社・ゲーム名",
+        "de": "Event, Stadt, Firma oder Spiel", "fr": "Événement, ville, société ou jeu", "es": "Evento, ciudad, empresa o juego",
+    },
+    "events.search.submit": {"en": "Search", "zh": "搜尋", "ja": "検索", "de": "Suchen", "fr": "Rechercher", "es": "Buscar"},
+    "events.search.hint": {
+        "en": "Search by event name, city, venue, organizer, exhibitor or game.", "zh": "可用活動名稱、城市、場地、主辦／參展公司或遊戲名稱搜尋。",
+        "ja": "イベント名・都市・会場・主催／出展会社・ゲーム名で検索できます。", "de": "Suche nach Eventname, Stadt, Ort, Veranstalter, Aussteller oder Spiel.",
+        "fr": "Recherchez par nom d'événement, ville, lieu, organisateur, exposant ou jeu.", "es": "Busca por nombre del evento, ciudad, lugar, organizador, expositor o juego.",
+    },
+    "events.search.too_short": {
+        "en": "Please enter at least 2 characters.", "zh": "請至少輸入 2 個字。", "ja": "2文字以上入力してください。",
+        "de": "Bitte mindestens 2 Zeichen eingeben.", "fr": "Saisissez au moins 2 caractères.", "es": "Introduce al menos 2 caracteres.",
+    },
+    "events.search.empty": {
+        "en": "No events found.", "zh": "找不到符合的活動。", "ja": "該当するイベントはありません。",
+        "de": "Keine Events gefunden.", "fr": "Aucun événement trouvé.", "es": "No se encontraron eventos.",
+    },
+    "events.search.upcoming": {"en": "Upcoming and ongoing", "zh": "即將到來與進行中", "ja": "開催中・今後の予定", "de": "Kommend und laufend", "fr": "À venir et en cours", "es": "Próximos y en curso"},
+    "events.search.past": {"en": "Past events", "zh": "已結束", "ja": "終了したイベント", "de": "Vergangene Events", "fr": "Événements passés", "es": "Eventos pasados"},
+    "events.search.truncated": {
+        "en": "Showing the first 100 results. Try a more specific search.", "zh": "只顯示前 100 筆，請用更精確的關鍵字。",
+        "ja": "最初の100件のみ表示しています。条件を絞ってください。", "de": "Es werden nur die ersten 100 Treffer angezeigt. Bitte genauer suchen.",
+        "fr": "Seuls les 100 premiers résultats sont affichés. Affinez votre recherche.", "es": "Se muestran los primeros 100 resultados. Prueba una búsqueda más específica.",
+    },
 }
