@@ -169,6 +169,34 @@ feed_panel.register(Group)
 
 class AdminStatsView(APIView):
     permission_classes = [IsAdminUser]
+
+    DIMENSION_FIELDS = (
+        ('adaptability', 5), ('collaboration', 5), ('communication', 5),
+        ('creativity', 5), ('critical_thinking', 5), ('problem_solving', 5),
+        ('basic', 3),
+    )
+
+    @staticmethod
+    def _dimension_insights():
+        from game.models import Dimension
+        from game.selectors import _dimension_source_id
+
+        art_id = _dimension_source_id('art')
+        qs = Dimension.objects.filter(source_member_id=art_id) if art_id else Dimension.objects.none()
+        rows = list(qs.values_list(*[f for f, _ in AdminStatsView.DIMENSION_FIELDS]))
+        total = len(rows)
+        result = {'total': total}
+        for idx, (field, size) in enumerate(AdminStatsView.DIMENSION_FIELDS):
+            counts = [0] * size
+            for row in rows:
+                arr = row[idx]
+                if not isinstance(arr, list):
+                    continue
+                for i in range(min(size, len(arr))):
+                    if arr[i]:
+                        counts[i] += 1
+            result[field] = [round(c * 100 / total, 1) if total else 0 for c in counts]
+        return result
     def get(self, request, format=None):
         # 這台機器自己是不是正式站。前端靠它決定要不要顯示切換鈕：
         # 正式站上「本機」就是正式站資料庫，切換沒有意義。
@@ -344,6 +372,9 @@ class AdminStatsView(APIView):
             Q(adaptability__gt=0) | Q(collaboration__gt=0) | Q(communication__gt=0) |
             Q(creativity__gt=0) | Q(critical_thinking__gt=0) | Q(problem_solving__gt=0)
         ).count()
+
+        # 作品統計：Dimension（只取 source_member = art）各技能欄位每一項為 1 的比例
+        data['dimension_insights'] = self._dimension_insights()
 
         # 各功能的報表：聚合邏輯都放在各 app 的 reports.py，這個 view 已經夠肥了不要再塞
         data['search_insights'] = search_insights()

@@ -633,7 +633,7 @@ def _do_edition(game, eb, rep, commit, pending_thumbs, names):
             try:
                 data = _fetch_thumbnail(thumb_url)
             except ValueError as e:
-                rep.add("warn", f"縮圖未寫入（Edition 其他資料照常寫入）：{e}", tline, d + 1)
+                rep.add("warn", f"縮圖未寫入（{label} [{language.language}]，Edition 其他資料照常寫入）：{e}", tline, d + 1)
             else:
                 try:
                     with transaction.atomic():
@@ -641,7 +641,7 @@ def _do_edition(game, eb, rep, commit, pending_thumbs, names):
                         edition.thumbnail.save("thumb.webp", ContentFile(data), save=True)
                 except Exception as e:
                     edition.refresh_from_db(fields=["thumbnail", "thumbnail_optimized"])
-                    rep.add("warn", f"縮圖存檔失敗，未寫入（Edition 其他資料照常寫入）：{e}", tline, d + 1)
+                    rep.add("warn", f"縮圖存檔失敗，未寫入（{label} [{language.language}]，Edition 其他資料照常寫入）：{e}", tline, d + 1)
                 else:
                     pending_thumbs.append(edition.thumbnail)
                     rep.add("fill", "縮圖已下載並轉成 400px WebP", tline, d + 1)

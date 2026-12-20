@@ -9,3 +9,45 @@
 {% endif %}
 {{ block.super }}
 {% endblock %}
+
+{% block extrahead %}{{ block.super }}{% endblock %}
+
+{% block footer %}{{ block.super }}
+<script>
+(function () {
+  var ta = document.getElementById('id_import_text');
+  if (!ta) return;
+  var bar = document.createElement('div');
+  bar.style.cssText = 'margin:4px 0;font-size:12px;color:#666;';
+  bar.innerHTML = '游標位置：第 <b id="tj-cur-line">1</b> 行／共 <span id="tj-tot-line">1</span> 行　' +
+    '跳到第 <input id="tj-goto" type="number" min="1" style="width:70px"> 行 ' +
+    '<button type="button" id="tj-goto-btn">跳轉</button>';
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'flex:0 0 100%;width:100%;';
+  ta.parentNode.style.flexWrap = 'wrap';
+  ta.parentNode.insertBefore(wrap, ta);
+  wrap.appendChild(bar);
+  var note = document.createElement('div');
+  note.style.cssText = 'margin:4px 0;font-size:12px;color:#888;';
+  note.textContent = '提示：title 行結尾的「 *」（如 title: en | Point Salad *）是「設為主要標題」的記號，只在該遊戲還沒有主要標題時生效，寫入 DB 時會被去掉，不是輸入錯誤。';
+  wrap.appendChild(note);
+  function upd() {
+    var v = ta.value, pos = ta.selectionStart || 0;
+    document.getElementById('tj-cur-line').textContent = v.slice(0, pos).split('\n').length;
+    document.getElementById('tj-tot-line').textContent = v.split('\n').length;
+  }
+  ['keyup', 'click', 'input', 'focus'].forEach(function (e) { ta.addEventListener(e, upd); });
+  document.getElementById('tj-goto-btn').addEventListener('click', function () {
+    var n = parseInt(document.getElementById('tj-goto').value, 10);
+    if (!n || n < 1) return;
+    var lines = ta.value.split('\n'), start = 0;
+    for (var i = 0; i < Math.min(n - 1, lines.length); i++) start += lines[i].length + 1;
+    var end = start + (lines[n - 1] ? lines[n - 1].length : 0);
+    ta.focus(); ta.setSelectionRange(start, end);
+    ta.scrollTop = Math.max(0, (n - 3)) * (parseFloat(getComputedStyle(ta).lineHeight) || 17);
+    upd();
+  });
+  upd();
+})();
+</script>
+{% endblock %}

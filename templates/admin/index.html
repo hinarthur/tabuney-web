@@ -307,6 +307,7 @@
 <div class="dash-tabs" role="tablist">
     <button type="button" role="tab" data-tab="users">用戶統計</button>
     <button type="button" role="tab" data-tab="usage">桌遊使用統計</button>
+    <button type="button" role="tab" data-tab="works">作品統計</button>
     <button type="button" role="tab" data-tab="survey">問卷統計</button>
     <button type="button" role="tab" data-tab="rss">RSS 統計</button>
     <button type="button" role="tab" data-tab="system">系統<span id="tab-badge-system" class="err-badge critical" hidden></span></button>
@@ -418,33 +419,6 @@
 </div>
 
 <div class="dash-panel" id="panel-usage" role="tabpanel">
-{# ── Rules ────────────────────────────────────────────────────── #}
-<div class="module">
-    <h2>Rulebook 統計</h2>
-    <table>
-        <tbody>
-            <tr>
-                <th title="有 PDF 但 whole_context 還是空的">待處理</th>
-                <th title="whole_context 非空，rulesbot 可回答">Rulesbot</th>
-                <th title="已核准公開的流程圖：入門圖（initial=true）| 變體圖（initial=false）| Quick Flow（kind=quick）">Flowchart (ini | variant | quick)</th>
-                <th title="已送審、等待 reviewer 核准的流程圖">Flowchart 待審</th>
-                <th>Script（已公開）</th>
-                <th>IMPACT（非零）</th>
-                <th title="Source URL 失效：上次 sync 後新發現 | 總數。新發現 > 0 代表有變動還沒 sync 到正式站">Source URL 失效 (新 | 總)</th>
-            </tr>
-            <tr>
-                <td id="rulebook-pending-count"></td>
-                <td id="rulebook-indexed-count"></td>
-                <td id="rulebook-flowchart-translated-count"></td>
-                <td><a id="rulebook-flowchart-pending-review-count" href="{% url 'admin:game_rulebookflowchart_changelist' %}?review=pending"></a></td>
-                <td id="rulebook-script-published-count"></td>
-                <td id="game-platvm-non-zero-count"></td>
-                <td><a id="rulebook-source-broken-count" href="{% url 'admin:game_rulebook_changelist' %}?source_url_status__exact=broken"></a></td>
-            </tr>
-        </tbody>
-    </table>
-</div>
-
 <div class="module">
     <h2>Events</h2>
     <table>
@@ -545,6 +519,43 @@
             <tr><th>關鍵字</th><th>次數</th><th>最後搜尋</th></tr>
         </thead>
         <tbody id="search-top-keywords-body"></tbody>
+    </table>
+</div>
+</div>
+
+<div class="dash-panel" id="panel-works" role="tabpanel">
+{# ── Rules ────────────────────────────────────────────────────── #}
+<div class="module">
+    <h2>Rulebook 統計</h2>
+    <table>
+        <tbody>
+            <tr>
+                <th title="有 PDF 但 whole_context 還是空的">待處理</th>
+                <th title="whole_context 非空，rulesbot 可回答">Rulesbot</th>
+                <th title="已核准公開的流程圖：入門圖（initial=true）| 變體圖（initial=false）| Quick Flow（kind=quick）">Flowchart (ini | variant | quick)</th>
+                <th title="已送審、等待 reviewer 核准的流程圖">Flowchart 待審</th>
+                <th>Script（已公開）</th>
+                <th>IMPACT（非零）</th>
+                <th title="Source URL 失效：上次 sync 後新發現 | 總數。新發現 > 0 代表有變動還沒 sync 到正式站">Source URL 失效 (新 | 總)</th>
+            </tr>
+            <tr>
+                <td id="rulebook-pending-count"></td>
+                <td id="rulebook-indexed-count"></td>
+                <td id="rulebook-flowchart-translated-count"></td>
+                <td><a id="rulebook-flowchart-pending-review-count" href="{% url 'admin:game_rulebookflowchart_changelist' %}?review=pending"></a></td>
+                <td id="rulebook-script-published-count"></td>
+                <td id="game-platvm-non-zero-count"></td>
+                <td><a id="rulebook-source-broken-count" href="{% url 'admin:game_rulebook_changelist' %}?source_url_status__exact=broken"></a></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="module">
+    <h2>Dimension（source = art）</h2>
+    <p>總筆數：<strong id="dim-total">-</strong>　<span style="color:#666;font-size:0.9em;">各格為該項為 1 的比例；&lt;20% 或 &gt;80% 以紅色標示</span></p>
+    <table>
+        <tbody id="dim-body"></tbody>
     </table>
 </div>
 </div>
@@ -1911,8 +1922,23 @@
         badge.hidden = systemCount === 0;
     }
 
+    function renderDimension(d) {
+        d = d || {};
+        document.getElementById('dim-total').textContent = d.total ?? '-';
+        const rows = [['應變','adaptability'],['交際','collaboration'],['溝通','communication'],
+                      ['創作','creativity'],['思辨','critical_thinking'],['解難','problem_solving'],['基礎','basic']];
+        document.getElementById('dim-body').innerHTML = rows.map(([label, key]) => {
+            const arr = d[key] || [];
+            const cells = arr.map(x => {
+                const bad = x < 20 || x > 80;
+                return `<span style="${bad ? 'color:#cf1322;font-weight:700;' : ''}">${x}%</span>`;
+            }).join(', ');
+            return `<tr><th>${label}</th><td>[${cells}]</td></tr>`;
+        }).join('');
+    }
+
     // ── 分頁 ─────────────────────────────────────────────────────
-    const DASH_TABS = ['users', 'usage', 'survey', 'rss', 'system'];
+    const DASH_TABS = ['users', 'usage', 'works', 'survey', 'rss', 'system'];
 
     function showTab(name) {
         if (!DASH_TABS.includes(name)) { name = DASH_TABS[0]; }
@@ -2059,6 +2085,7 @@
             if (data['rulebook_source_broken_new'] > 0) { brokenEl.style.cssText = 'color:#cf1322;font-weight:700;'; }
 
             // 功能使用報表
+            renderDimension(data['dimension_insights']);
             renderSearchInsights(data['search_insights']);
             renderRulesbot(data['rulesbot_insights']);
             renderFlowchart(data['flowchart_insights']);
