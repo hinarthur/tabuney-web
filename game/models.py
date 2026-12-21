@@ -1951,3 +1951,43 @@ def cleanup_rulebook_assets(sender, instance, **kwargs):
 
 # ─── Sync model (imported here so Django discovers it for migrations) ───
 from game.sync_models import GameSyncLog  # noqa: E402, F401
+
+# ─── Dimension 儲存後同步 Game 的衍生欄位 ───
+from django.db.models.signals import post_save  # noqa: E402
+
+_DIMENSION_SCORE_FIELDS = (
+    "adaptability", "collaboration", "communication",
+    "creativity", "critical_thinking", "problem_solving",
+)
+
+
+def _dimension_list_sum(value):
+    if not isinstance(value, list):
+        return 0
+    return sum(int(bool(v)) if not isinstance(v, (int, float)) else v for v in value)
+
+
+@receiver(post_save, sender=Dimension)
+def sync_game_from_dimension(sender, instance, raw=False, **kwargs):
+    """Dimension 存檔後，把 6 個分數（各行加總）與 sensory/dexterity/spatial 寫回 Game。
+
+    與 GameAdmin 的「由 Dimension 計算」action 同一套算法。有變動才 save()：
+    save() 會重算 cq 並推進 updated_at（delta sync 靠它）。loaddata（raw）不處理。
+    """
+    if raw:
+        return
+    game = instance.game
+    changed = False
+    for field in _DIMENSION_SCORE_FIELDS:
+        new = _dimension_list_sum(getattr(instance, field))
+        if getattr(game, field) != new:
+            setattr(game, field, new)
+            changed = True
+    basic = instance.basic if isinstance(instance.basic, list) else []
+    for i, field in enumerate(("sensory", "dexterity", "spatial")):
+        new = bool(basic[i]) if i < len(basic) else False
+        if getattr(game, field) != new:
+            setattr(game, field, new)
+            changed = True
+    if changed:
+        game.save()

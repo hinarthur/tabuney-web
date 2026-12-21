@@ -6,6 +6,9 @@
 
 {% block title %}{{ work.title }} - Tabuney{% endblock title %}
 
+{# 文章是 RSS 轉載的原文，各語言版內容相同、內容也薄，不收錄；follow 讓連結仍可被爬到 #}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock robots %}
+
 {% block og_type %}article{% endblock og_type %}
 {% block og_title %}{{ work.title }}{% endblock og_title %}
 {% block meta_description %}{% if work.content %}{{ work.content|striptags|truncatewords:30 }}{% else %}{{ work.title }}{% endif %}{% endblock meta_description %}

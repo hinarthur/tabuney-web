@@ -15,7 +15,6 @@ from .admin import (
 from feedback.admin_views import feedback_inbox
 from messaging.admin_views import send_email
 from events.sitemaps import EventSitemap
-from feed.sitemaps import WorkSitemap
 from game.legacy_views import LegacyEditionRedirect
 from game.sitemaps import EditionFlowchartSitemap, EditionSitemap
 from game.views.original_views import EditionDetailView
@@ -30,7 +29,7 @@ SITEMAPS = {
     'static-en': EnglishOnlySitemap,
     'games': EditionSitemap,
     'games-flowchart': EditionFlowchartSitemap,
-    'feeds': WorkSitemap,
+    # feeds 刻意不放：文章頁是 RSS 轉載、已設 noindex，不該出現在 sitemap。
     'events': EventSitemap,
 }
 
